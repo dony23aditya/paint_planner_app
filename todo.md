@@ -1,0 +1,65 @@
+# Project TODO
+
+- [x] Menjaga seluruh workspace tetap publik tanpa halaman login dan tanpa dashboard analisa.
+- [x] Menyiapkan skema database untuk proyek publik, warna/palet, kalkulator, shopping list, quotation, dan foto referensi.
+- [x] Menambahkan helper database dan prosedur tRPC publik untuk CRUD proyek serta data turunannya.
+- [x] Membangun shell aplikasi dengan navigasi Calculator, Color Studio, Visualiser, Projects, dan Quotation.
+- [x] Mengimplementasikan kalkulator kebutuhan cat dengan luas dinding, bukaan, coat, coverage, produk, kemasan, dan breakdown biaya live.
+- [x] Mengimplementasikan studio warna dengan swatch kurasi, pencarian kode warna, palet tersimpan, dan kombinasi komplementer.
+- [x] Mengimplementasikan visualisasi indoor/outdoor dengan kontrol tipe ruang, mode cahaya, dan permukaan warna yang dapat diedit.
+- [x] Menghubungkan pemilihan warna serta hasil kalkulator ke proyek tersimpan.
+- [x] Mengimplementasikan upload foto referensi aman ke storage dan metadata foto pada proyek.
+- [x] Mengimplementasikan shopping list dan quotation printable dari proyek tersimpan.
+- [x] Menulis atau memperbarui unit test Vitest untuk kalkulasi dan prosedur backend publik.
+- [x] Memvalidasi typecheck, test, build, dan preview responsif sebelum checkpoint akhir.
+- [x] Menyimpan checkpoint akhir setelah semua item selesai.
+
+## History
+
+- [x] Proyek web-db-user diinisialisasi sebagai fondasi frontend React dan backend Express/tRPC.
+- [x] Persyaratan publik tanpa login, fitur lengkap, dan arah desain isometrik diterima.
+- [x] Aplikasi ditetapkan menggunakan public tRPC procedures dan database untuk persistensi.
+- [x] Backend scaffold tidak akan menampilkan alur OAuth/login di UI.
+- [x] Perubahan terbaru: implementasikan spesifikasi workspace publik lengkap dari pengguna.
+- [x] Perubahan terbaru: gunakan gaya modern isometrik dengan bidang teal, biru, coral transparan, grid putih, dan tipografi sans-serif berat.
+- [x] Perubahan terbaru: tambahkan persistensi proyek, foto referensi, shopping list, serta quotation customer-ready.
+
+> Catatan: item perubahan terbaru dipertahankan sebagai riwayat permintaan dan akan dicentang setelah implementasi selesai.
+
+## Decisions
+
+- Identitas publik proyek memakai `publicId` acak yang tersimpan di browser, bukan autentikasi pengguna.
+- Data bisnis disimpan di database; bytes foto disimpan melalui storage dan hanya metadata URL/key yang disimpan di database.
+- Perhitungan biaya berjalan deterministik di frontend untuk feedback live dan divalidasi ulang di backend saat proyek/quotation disimpan.
+- Tidak ada route login, tombol login, atau halaman dashboard analisa.
+- Quotation dirender sebagai halaman print-ready menggunakan browser print dialog, tanpa dependensi PDF server tambahan.
+- Visualizer menggunakan preview surfaces berbasis CSS/SVG yang interaktif dan bukan gambar dummy statis.
+
+## Proposed data vocabulary
+
+- `publicId`: token proyek anonim yang dibuat client dan dipakai oleh public tRPC procedures.
+- `paintProject`: proyek dengan nama, tipe visualizer, input kalkulator, selected palette, totals, dan timestamps.
+- `projectSurface`: permukaan visualizer indoor/outdoor dan HEX warna aktif.
+- `projectPhoto`: metadata foto referensi yang tersimpan di storage.
+- `shoppingItem`: item belanja material dengan quantity, unit, price, dan checked state.
+- `quotationItem`: baris quotation material atau jasa dengan quantity, unit price, dan subtotal.
+- `paintProduct`: katalog produk/kemasan/coverage yang dapat dipakai kalkulator.
+- `colourPreset`: swatch dan preset kombinasi kurasi.
+
+## Verification checklist
+
+- [x] Public routes tidak memanggil `useAuth` untuk blocking akses.
+- [x] Calculator output berubah saat dimensi, bukaan, coat, coverage, product, atau price berubah.
+- [x] Backend create/list/update project tersedia sebagai public procedures.
+- [x] Foto tidak disimpan sebagai blob/database content.
+- [x] Quotation subtotal dan total konsisten dengan shopping list.
+- [x] Test, typecheck, build, dan screenshots lulus.
+
+## Follow-up gaps found during verification
+
+- [x] Gunakan ukuran kemasan produk nyata (`sizes`) untuk menghitung kombinasi kaleng dan dukung luas bukaan yang fleksibel.
+- [x] Tambahkan pilihan template ruang indoor/outdoor yang benar-benar mengubah preview dan state proyek.
+- [x] Implementasikan alur get/update proyek di frontend untuk memuat seluruh field tersimpan dan menghindari konflik publicId.
+- [x] Hydrate quotation dan shopping list dari data proyek tersimpan saat proyek dibuka.
+- [x] Tambahkan Vitest untuk prosedur CRUD proyek publik dan validasi upload foto.
+- [x] Revisi status item fitur parsial dan riwayat permintaan setelah gap diselesaikan.
