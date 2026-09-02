@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { calculatePaintEstimate } from "../shared/paint";
 import { buildQuotationPdfPayload, buildWhatsAppQuotationUrl } from "../shared/quotation";
+import { validateCatalogImportRows } from "../shared/catalog";
+import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
 
 const dbMocks = vi.hoisted(() => ({
   listPaintProjects: vi.fn(async () => []),
@@ -10,8 +12,10 @@ const dbMocks = vi.hoisted(() => ({
   deletePaintProject: vi.fn(async () => ({ success: true })),
   listProjectPhotos: vi.fn(async () => []),
   addProjectPhoto: vi.fn(async (input: any) => [input]),
+  updateProjectPhotoMask: vi.fn(async () => []),
   listPaintProducts: vi.fn(async () => []),
   upsertPaintProduct: vi.fn(async (input: any) => [input]),
+  bulkUpsertPaintProducts: vi.fn(async (input: any) => ({ imported: input.length })),
   deletePaintProduct: vi.fn(async () => ({ success: true })),
 }));
 const storageMock = vi.hoisted(() => ({ storagePut: vi.fn(async () => ({ key: "public-projects/mock/photo.png", url: "/manus-storage/public-projects/mock/photo.png" })) }));
@@ -44,13 +48,41 @@ describe("paint planning", () => {
 
   it("builds deterministic PDF payload and WhatsApp share URL", () => {
     const rows = [{ label: "Interior Premium", qty: 5, unit: "L", amount: 875000 }];
-    const payload = buildQuotationPdfPayload({ projectName: "Rumah Demo", projectType: "Indoor", projectId: "public-project-1", total: 1250000, waste: 10, coats: 2, rows });
+    const payload = buildQuotationPdfPayload({ projectName: "Rumah Demo", projectType: "Indoor", projectId: "public-project-1", total: 1250000, waste: 10, coats: 2, rows, documentNumber: "QT-2026-001", customerName: "Ayu", customerPhone: "08123", paymentTerms: "50% DP" });
     expect(payload.filename).toBe("rumah-demo-quotation.pdf");
     expect(payload.lines[0]).toEqual({ text: "Interior Premium — 5 L", amount: 875000 });
     expect(payload.total).toBe(1250000);
-    const url = buildWhatsAppQuotationUrl({ projectName: "Rumah Demo", projectId: "public-project-1", total: 1250000, rows }, value => `Rp ${value}`);
+    expect(payload.documentNumber).toBe("QT-2026-001");
+    expect(payload.customerName).toBe("Ayu");
+    expect(payload.paymentTerms).toBe("50% DP");
+    const url = buildWhatsAppQuotationUrl({ projectName: "Rumah Demo", projectId: "public-project-1", total: 1250000, rows, documentNumber: "QT-2026-001", customerName: "Ayu", paymentTerms: "50% DP" }, value => `Rp ${value}`);
     expect(url.startsWith("https://wa.me/?text=")).toBe(true);
     expect(decodeURIComponent(url)).toContain("Interior Premium: 5 L");
+    expect(decodeURIComponent(url)).toContain("QT-2026-001");
+    expect(decodeURIComponent(url)).toContain("50% DP");
+  });
+
+  it("supports deterministic polygon add, move, remove, and reset operations", () => {
+    const ai = [{ x: 0.1, y: 0.1 }, { x: 0.9, y: 0.1 }, { x: 0.9, y: 0.9 }];
+    const added = addPolygonPoint(ai, { x: 1.4, y: -0.2 });
+    expect(added.at(-1)).toEqual({ x: 1, y: 0 });
+    const moved = movePolygonPoint(added, 0, { x: 0.25, y: 0.3 });
+    expect(moved[0]).toEqual({ x: 0.25, y: 0.3 });
+    expect(removePolygonPoint(moved, 3)).toHaveLength(3);
+    expect(resetPolygonToAi(ai)).toEqual(ai);
+  });
+
+  it("validates and bulk imports regional catalog rows", async () => {
+    const result = validateCatalogImportRows([{ productId: "premium-wall", name: "Premium Wall", type: "Indoor", coverage: 12, sizes: [1, 5, 20], region: "Bandung", pricePerLitre: 170000, prices: [{ region: "Bandung", pricePerLitre: 170000 }, { region: "Bali", pricePerLitre: 180000 }] }]);
+    expect(result.errors).toHaveLength(0);
+    await caller().catalog.bulkImport({ products: result.rows });
+    expect(dbMocks.bulkUpsertPaintProducts).toHaveBeenCalledWith([{ productId: "premium-wall", name: "Premium Wall", type: "Indoor", coverage: 12, sizes: [1, 5, 20], prices: [{ region: "Bandung", pricePerLitre: 170000 }, { region: "Bali", pricePerLitre: 180000 }] }]);
+  });
+
+  it("persists a manually corrected polygon", async () => {
+    const points = [{ x: 0.05, y: 0.1 }, { x: 0.95, y: 0.1 }, { x: 0.9, y: 0.9 }];
+    await caller().projects.updateMask({ publicId: payload.publicId, fileUrl: "https://cdn.example.com/room.png", maskJson: JSON.stringify(points), maskConfidence: 100, targetSurface: "wall" });
+    expect(dbMocks.updateProjectPhotoMask).toHaveBeenCalledWith({ projectPublicId: payload.publicId, fileUrl: "https://cdn.example.com/room.png", maskJson: JSON.stringify(points), maskConfidence: 100, targetSurface: "wall" });
   });
 
   it("supports public project CRUD procedures", async () => {

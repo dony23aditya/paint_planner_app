@@ -88,6 +88,13 @@ export async function addProjectPhoto(photo: InsertProjectPhoto) {
   return listProjectPhotos(photo.projectPublicId);
 }
 
+export async function updateProjectPhotoMask(input: { projectPublicId: string; fileUrl: string; maskJson: string; maskConfidence: number; targetSurface: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.update(projectPhotos).set({ maskJson: input.maskJson, maskConfidence: input.maskConfidence, targetSurface: input.targetSurface }).where(and(eq(projectPhotos.projectPublicId, input.projectPublicId), eq(projectPhotos.fileUrl, input.fileUrl)));
+  return listProjectPhotos(input.projectPublicId);
+}
+
 export async function listPaintProducts(region: string) {
   const db = await getDb();
   if (!db) return [];
@@ -105,6 +112,11 @@ export async function upsertPaintProduct(product: InsertPaintProduct, regionalPr
     await db.insert(paintProductPrices).values({ productId: product.productId, region: price.region, pricePerLitre: price.pricePerLitre, currency: "IDR" });
   }
   return listPaintProducts(regionalPrices[0]?.region || "Jabodetabek");
+}
+
+export async function bulkUpsertPaintProducts(products: Array<{ productId: string; name: string; type: string; coverage: number; sizes: number[]; prices: Array<{ region: string; pricePerLitre: number }> }>) {
+  for (const product of products) await upsertPaintProduct({ productId: product.productId, name: product.name, type: product.type, coverage: product.coverage, sizes: JSON.stringify(product.sizes), active: 1 }, product.prices);
+  return { imported: products.length };
 }
 
 export async function deletePaintProduct(productId: string) {

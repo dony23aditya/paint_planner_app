@@ -1,0 +1,1 @@
+ALTER TABLE `paint_projects` ADD `quotationMeta` text;

@@ -21,6 +21,7 @@ export const paintProjects = mysqlTable("paint_projects", {
   selectedColors: text("selectedColors").notNull(),
   shoppingList: text("shoppingList").notNull(),
   quotationItems: text("quotationItems").notNull(),
+  quotationMeta: text("quotationMeta"),
   totals: text("totals").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

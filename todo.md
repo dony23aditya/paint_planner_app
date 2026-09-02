@@ -81,3 +81,18 @@
 - [x] Mengekstrak helper PDF dan WhatsApp ke util bersama lalu menambahkan test deterministik untuk keduanya.
 
 - [x] Menghapus blok JSX preview visualizer lama yang masih tersembunyi, bukan hanya menyembunyikannya dengan CSS.
+
+## New user-requested improvements
+
+- [x] Menambahkan editor polygon manual pada foto AI dengan tambah titik, hapus titik, drag titik, reset ke hasil AI, dan simpan koreksi mask.
+- [x] Menambahkan parser CSV/XLSX client-side dengan validasi kolom, preview baris, laporan error, dan bulk upsert ke database.
+- [x] Menambahkan field quotation template untuk logo, nomor dokumen otomatis, termin pembayaran, dan metadata customer-ready yang ikut tersimpan serta tercetak/terekspor.
+- [x] Menambahkan test untuk polygon editing helpers, validasi impor katalog, dan payload quotation template.
+- [x] Membuat validasi fileUrl update mask kompatibel dengan URL storage absolut maupun path storage relatif.
+
+## Verification gaps before delivery
+
+- [x] Reset polygon harus mengembalikan polygon AI asli, bukan menghapus seluruh titik.
+- [x] Panel impor harus menampilkan preview baris parsed sebelum bulk import.
+- [x] Layout quotation print-ready harus menampilkan logo, nomor dokumen, customer, dan termin pembayaran.
+- [x] Tambahkan helper polygon murni dan test add/drag/delete/reset serta perluas test metadata quotation.

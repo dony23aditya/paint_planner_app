@@ -4,13 +4,13 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { addProjectPhoto, createPaintProject, deletePaintProduct, deletePaintProject, getPaintProject, listPaintProducts, listPaintProjects, listProjectPhotos, updatePaintProject, upsertPaintProduct } from "./db";
+import { addProjectPhoto, bulkUpsertPaintProducts, createPaintProject, deletePaintProduct, deletePaintProject, getPaintProject, listPaintProducts, listPaintProjects, listProjectPhotos, updatePaintProject, updateProjectPhotoMask, upsertPaintProduct } from "./db";
 import { storagePut } from "./storage";
 
 const jsonText = z.string().max(200_000);
 const projectPayload = z.object({
   publicId: z.string().min(8).max(64), name: z.string().trim().min(1).max(160), projectType: z.enum(["indoor", "outdoor"]),
-  calculatorInputs: jsonText, selectedColors: jsonText, shoppingList: jsonText, quotationItems: jsonText, totals: jsonText,
+  calculatorInputs: jsonText, selectedColors: jsonText, shoppingList: jsonText, quotationItems: jsonText, quotationMeta: jsonText.optional(), totals: jsonText,
 });
 const fallbackProducts = [
   { id: "interior-premium", productId: "interior-premium", name: "Interior Premium", coverage: 12, sizes: [1, 2.5, 5, 20], pricePerLitre: 175000, type: "Indoor", region: "Jabodetabek" },
@@ -35,6 +35,7 @@ export const appRouter = router({
     }),
     upsert: publicProcedure.input(z.object({ productId: z.string().regex(/^[a-z0-9-]+$/).min(3).max(80), name: z.string().trim().min(2).max(160), type: z.string().trim().min(2).max(64), coverage: z.number().int().min(1).max(100), sizes: z.array(z.number().positive().max(100)).min(1).max(8), prices: z.array(z.object({ region: z.string().trim().min(2).max(80), pricePerLitre: z.number().int().positive().max(10_000_000) })).min(1).max(20) })).mutation(({ input }) => upsertPaintProduct({ productId: input.productId, name: input.name, type: input.type, coverage: input.coverage, sizes: JSON.stringify(input.sizes), active: 1 }, input.prices)),
     remove: publicProcedure.input(z.object({ productId: z.string().min(3).max(80) })).mutation(({ input }) => deletePaintProduct(input.productId)),
+    bulkImport: publicProcedure.input(z.object({ products: z.array(z.object({ productId: z.string().regex(/^[a-z0-9-]+$/).min(3).max(80), name: z.string().trim().min(2).max(160), type: z.string().trim().min(2).max(64), coverage: z.number().int().min(1).max(100), sizes: z.array(z.number().positive().max(100)).min(1).max(8), prices: z.array(z.object({ region: z.string().trim().min(2).max(80), pricePerLitre: z.number().int().positive().max(10_000_000) })).min(1).max(20) })).min(1).max(200) })).mutation(({ input }) => bulkUpsertPaintProducts(input.products)),
   }),
   projects: router({
     list: publicProcedure.query(() => listPaintProjects()),
@@ -50,6 +51,7 @@ export const appRouter = router({
       const stored = await storagePut(`public-projects/${input.publicId}/${Date.now()}-${safeName}`, buffer, input.mimeType);
       return addProjectPhoto({ projectPublicId: input.publicId, fileKey: stored.key, fileUrl: stored.url, fileName: input.fileName, mimeType: input.mimeType, targetSurface: "wall" });
     }),
+    updateMask: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64), fileUrl: z.string().min(1).max(1000), maskJson: jsonText, maskConfidence: z.number().int().min(0).max(100), targetSurface: z.enum(["wall", "ceiling", "floor"]) })).mutation(({ input }) => updateProjectPhotoMask({ projectPublicId: input.publicId, fileUrl: input.fileUrl, maskJson: input.maskJson, maskConfidence: input.maskConfidence, targetSurface: input.targetSurface })),
     analyzePhoto: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64), fileName: z.string().min(1).max(255), mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), dataUrl: z.string().max(8_000_000), targetSurface: z.enum(["wall", "ceiling", "floor"]).default("wall") })).mutation(async ({ input }) => {
       const match = input.dataUrl.match(/^data:[^;]+;base64,(.+)$/); if (!match) throw new Error("Invalid image data");
       const buffer = Buffer.from(match[1], "base64"); if (buffer.length > 5_000_000) throw new Error("Image is too large; maximum is 5 MB");
