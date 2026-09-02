@@ -9,6 +9,17 @@ export type CatalogImportRow = {
   prices: Array<{ region: string; pricePerLitre: number }>;
 };
 
+export type CatalogSortKey = "name" | "pricePerLitre" | "coverage";
+
+export function sortCatalogRows<T extends Pick<CatalogImportRow, "name" | "pricePerLitre" | "coverage">>(rows: T[], key: CatalogSortKey, direction: "asc" | "desc") {
+  const multiplier = direction === "asc" ? 1 : -1;
+  return [...rows].sort((a, b) => {
+    const left = key === "name" ? a.name.toLowerCase() : a[key];
+    const right = key === "name" ? b.name.toLowerCase() : b[key];
+    return (left < right ? -1 : left > right ? 1 : 0) * multiplier;
+  });
+}
+
 export function validateCatalogImportRows(rows: CatalogImportRow[]) {
   const errors: string[] = [];
   const valid = rows.filter((row, index) => {

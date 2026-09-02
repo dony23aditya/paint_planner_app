@@ -96,3 +96,19 @@
 - [x] Panel impor harus menampilkan preview baris parsed sebelum bulk import.
 - [x] Layout quotation print-ready harus menampilkan logo, nomor dokumen, customer, dan termin pembayaran.
 - [x] Tambahkan helper polygon murni dan test add/drag/delete/reset serta perluas test metadata quotation.
+
+## New user-requested improvements
+
+- [x] Menambahkan tombol unduh template CSV dan XLSX dengan header katalog yang benar serta satu contoh baris nonaktif untuk panduan.
+- [x] Menambahkan pencarian, pengurutan nama/harga/coverage, dan indikator hasil pada katalog produk regional.
+- [x] Menambahkan helper validasi nomor WhatsApp Indonesia, feedback field, dan mencegah share bila nomor tidak valid.
+- [x] Menambahkan pratinjau quotation sebelum ekspor PDF, termasuk metadata customer, logo, termin, line items, dan total.
+- [x] Menambahkan test deterministik untuk template workbook, sorting katalog, validasi WhatsApp, dan payload preview PDF.
+
+## Verification gap before delivery
+
+- [x] Memisahkan contoh template dari data import aktif atau menandainya sebagai baris contoh yang selalu diabaikan parser, lalu menambahkan test regresinya.
+
+## Final verification gap
+
+- [x] Membatasi parser XLSX/CSV agar workbook hanya membaca sheet Products dan menambahkan test end-to-end bahwa sheet Example tidak ikut menghasilkan produk impor.

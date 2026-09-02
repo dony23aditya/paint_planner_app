@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as XLSX from "xlsx";
 import { calculatePaintEstimate } from "../shared/paint";
 import { buildQuotationPdfPayload, buildWhatsAppQuotationUrl } from "../shared/quotation";
-import { validateCatalogImportRows } from "../shared/catalog";
+import { sortCatalogRows, validateCatalogImportRows } from "../shared/catalog";
+import { buildCatalogExampleRows, buildCatalogTemplateRows, catalogTemplateHeaders } from "../shared/catalogTemplate";
+import { parseCatalogWorkbook } from "../shared/catalogImport";
+import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
 
 const dbMocks = vi.hoisted(() => ({
@@ -60,6 +64,29 @@ describe("paint planning", () => {
     expect(decodeURIComponent(url)).toContain("Interior Premium: 5 L");
     expect(decodeURIComponent(url)).toContain("QT-2026-001");
     expect(decodeURIComponent(url)).toContain("50% DP");
+  });
+
+  it("builds a usable catalog template and sorts catalog rows", async () => {
+    const template = buildCatalogTemplateRows();
+    expect(template[0]).toEqual([...catalogTemplateHeaders]);
+    expect(template).toHaveLength(1);
+    expect(buildCatalogExampleRows()[1]?.[0]).toBe("EXAMPLE_DO_NOT_IMPORT");
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(buildCatalogTemplateRows()), "Products");
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(buildCatalogExampleRows()), "Example");
+    const bytes = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    const parsedTemplate = await parseCatalogWorkbook({ arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+    expect(parsedTemplate.rows).toHaveLength(0);
+    expect(parsedTemplate.errors).toHaveLength(0);
+    const rows = [{ productId: "b", name: "Zinc", type: "Outdoor", coverage: 10, sizes: [5], region: "Bali", pricePerLitre: 190000, prices: [] }, { productId: "a", name: "Alba", type: "Indoor", coverage: 14, sizes: [5], region: "Bali", pricePerLitre: 170000, prices: [] }];
+    expect(sortCatalogRows(rows, "name", "asc").map(row => row.name)).toEqual(["Alba", "Zinc"]);
+    expect(sortCatalogRows(rows, "pricePerLitre", "desc")[0]?.pricePerLitre).toBe(190000);
+  });
+
+  it("validates and normalizes Indonesian WhatsApp numbers", () => {
+    expect(normalizeWhatsAppNumber("0812 3456 7890")).toBe("6281234567890");
+    expect(isValidWhatsAppNumber("+62 812-3456-7890")).toBe(true);
+    expect(isValidWhatsAppNumber("021-555-123")).toBe(false);
   });
 
   it("supports deterministic polygon add, move, remove, and reset operations", () => {
