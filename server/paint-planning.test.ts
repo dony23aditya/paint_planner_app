@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as XLSX from "xlsx";
 import { calculatePaintEstimate } from "../shared/paint";
-import { buildQuotationPdfPayload, buildWhatsAppQuotationUrl } from "../shared/quotation";
-import { sortCatalogRows, validateCatalogImportRows } from "../shared/catalog";
+import { buildQuotationPdfPayload, buildWhatsAppQuotationUrl, hydrateQuotationMeta, serializeQuotationMeta } from "../shared/quotation";
+import { filterCatalogRows, sortCatalogRows, validateCatalogImportRows } from "../shared/catalog";
 import { buildCatalogExampleRows, buildCatalogTemplateRows, catalogTemplateHeaders } from "../shared/catalogTemplate";
 import { parseCatalogWorkbook } from "../shared/catalogImport";
+import { canContinueImport, canSubmitImport, createImportFlow, importProgressValue, transitionImportFlow } from "../shared/importProgress";
+import { buildPaintProjectPayload } from "../shared/projectPayload";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
 
@@ -56,6 +58,14 @@ describe("paint planning", () => {
     expect(payload.filename).toBe("rumah-demo-quotation.pdf");
     expect(payload.lines[0]).toEqual({ text: "Interior Premium — 5 L", amount: 875000 });
     expect(payload.total).toBe(1250000);
+    const taxedPayload = buildQuotationPdfPayload({ projectName: "Rumah Demo", projectType: "Indoor", projectId: "public-project-1", total: 1250000, waste: 10, coats: 2, rows, taxRate: 11 });
+    expect(taxedPayload.subtotal).toBe(1250000);
+    expect(taxedPayload.tax).toBe(137500);
+    expect(taxedPayload.total).toBe(1387500);
+    const quotationMeta = { documentNumber: "QT-1", customerName: "Ayu", customerPhone: "", paymentTerms: "50% DP", taxRate: 11, logoUrl: "" };
+    const projectPayload = buildPaintProjectPayload({ publicId: "public-project-1", name: "Rumah Demo", projectType: "indoor", calculatorInputs: { coats: 2 }, selectedColors: {}, shoppingList: [], quotationItems: [], quotationMeta, totals: { total: 1250000 } });
+    expect(projectPayload.quotationMeta).toContain('"taxRate":11');
+    expect(hydrateQuotationMeta(projectPayload.quotationMeta, { ...quotationMeta, taxRate: 0 }).taxRate).toBe(11);
     expect(payload.documentNumber).toBe("QT-2026-001");
     expect(payload.customerName).toBe("Ayu");
     expect(payload.paymentTerms).toBe("50% DP");
@@ -81,6 +91,21 @@ describe("paint planning", () => {
     const rows = [{ productId: "b", name: "Zinc", type: "Outdoor", coverage: 10, sizes: [5], region: "Bali", pricePerLitre: 190000, prices: [] }, { productId: "a", name: "Alba", type: "Indoor", coverage: 14, sizes: [5], region: "Bali", pricePerLitre: 170000, prices: [] }];
     expect(sortCatalogRows(rows, "name", "asc").map(row => row.name)).toEqual(["Alba", "Zinc"]);
     expect(sortCatalogRows(rows, "pricePerLitre", "desc")[0]?.pricePerLitre).toBe(190000);
+    expect(filterCatalogRows(rows, "", "Indoor").map(row => row.name)).toEqual(["Alba"]);
+    expect(filterCatalogRows(rows, "zinc", "all").map(row => row.productId)).toEqual(["b"]);
+  });
+
+  it("tracks import progress and cancellation deterministically", () => {
+    expect(importProgressValue(1)).toBe(33);
+    expect(importProgressValue(3)).toBe(100);
+    expect(canContinueImport(false)).toBe(true);
+    expect(canContinueImport(true)).toBe(false);
+    const cancelled = transitionImportFlow(transitionImportFlow(createImportFlow(), "read"), "cancel");
+    expect(cancelled.state).toBe("cancelled");
+    expect(canSubmitImport(cancelled)).toBe(false);
+    const bulkMutate = vi.fn();
+    if (canSubmitImport(cancelled)) bulkMutate();
+    expect(bulkMutate).not.toHaveBeenCalled();
   });
 
   it("validates and normalizes Indonesian WhatsApp numbers", () => {

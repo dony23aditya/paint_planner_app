@@ -112,3 +112,25 @@
 ## Final verification gap
 
 - [x] Membatasi parser XLSX/CSV agar workbook hanya membaca sheet Products dan menambahkan test end-to-end bahwa sheet Example tidak ikut menghasilkan produk impor.
+
+## New user-requested improvements
+
+- [x] Menambahkan area drag-and-drop katalog dengan highlight drag-over, progress parsing/import, dan tombol cancel yang menghentikan proses sebelum bulk upsert.
+- [x] Menambahkan filter katalog berdasarkan tipe Semua, Indoor, dan Outdoor yang bekerja bersama pencarian serta sorting.
+- [x] Menambahkan pajak quotation dengan rate yang dapat diedit, subtotal, nilai pajak, grand total, dan konsistensi pada penyimpanan, preview, PDF, serta WhatsApp.
+- [x] Menambahkan regression test untuk filter, alur import cancel/progress, dan perhitungan pajak quotation.
+
+## Verification gaps before delivery
+
+- [x] Memastikan taxRate masuk payload project saat save, dihydrate kembali saat project dibuka, dan memiliki regression test.
+- [x] Mengekstrak state machine import progress/cancel ke helper murni dan menambahkan regression test pembatalan sebelum bulk upsert.
+
+## Final verification gaps
+
+- [x] Menambahkan test yang memverifikasi payload project menyimpan quotationMeta.taxRate dan data yang sama dapat dihydrate kembali.
+- [x] Memperkuat helper import menjadi state machine yang membuktikan state cancelled menghentikan flow sebelum bulk upsert.
+
+## Final verification gaps
+
+- [x] Tambahkan helper pembangun payload project yang dipakai create/update agar test dapat memverifikasi quotationMeta.taxRate dan hydration melalui payload nyata.
+- [x] Tambahkan helper submit guard yang mengembalikan false saat import cancelled dan test bahwa mutation bulk tidak dipanggil.

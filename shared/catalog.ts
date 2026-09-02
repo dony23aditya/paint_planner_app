@@ -10,6 +10,11 @@ export type CatalogImportRow = {
 };
 
 export type CatalogSortKey = "name" | "pricePerLitre" | "coverage";
+export type CatalogTypeFilter = "all" | "Indoor" | "Outdoor";
+export function filterCatalogRows<T extends Pick<CatalogImportRow, "name" | "productId" | "type">>(rows: T[], search: string, type: CatalogTypeFilter) {
+  const normalizedSearch = search.trim().toLowerCase();
+  return rows.filter(row => (type === "all" || row.type.toLowerCase() === type.toLowerCase()) && (!normalizedSearch || `${row.name} ${row.productId} ${row.type}`.toLowerCase().includes(normalizedSearch)));
+}
 
 export function sortCatalogRows<T extends Pick<CatalogImportRow, "name" | "pricePerLitre" | "coverage">>(rows: T[], key: CatalogSortKey, direction: "asc" | "desc") {
   const multiplier = direction === "asc" ? 1 : -1;

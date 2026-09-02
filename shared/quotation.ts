@@ -1,8 +1,26 @@
 export type QuotationRow = { label: string; qty: number; unit: string; amount: number };
+export type QuotationMeta = { documentNumber: string; customerName: string; customerPhone: string; paymentTerms: string; taxRate: number; logoUrl: string };
 
-type QuotationPayload = { projectName: string; projectType: string; projectId: string; total: number; waste: number; coats: number; rows: QuotationRow[]; documentNumber?: string; customerName?: string; customerPhone?: string; paymentTerms?: string; logoUrl?: string };
+export function serializeQuotationMeta(meta: QuotationMeta) {
+  return JSON.stringify(meta);
+}
+
+export function hydrateQuotationMeta(raw: unknown, fallback: QuotationMeta) {
+  try {
+    const parsed = JSON.parse(String(raw));
+    return parsed && typeof parsed === "object" ? { ...fallback, ...parsed, taxRate: Math.max(0, Math.min(100, Number(parsed.taxRate) || 0)) } : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+type QuotationPayload = { projectName: string; projectType: string; projectId: string; total: number; waste: number; coats: number; rows: QuotationRow[]; documentNumber?: string; customerName?: string; customerPhone?: string; paymentTerms?: string; logoUrl?: string; taxRate?: number };
 
 export function buildQuotationPdfPayload(input: QuotationPayload) {
+  const subtotal = Number(input.total);
+  const taxRate = Math.max(0, Number(input.taxRate) || 0);
+  const tax = Math.round(subtotal * taxRate / 100);
+  const grandTotal = subtotal + tax;
   return {
     filename: `${input.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-quotation.pdf`,
     heading: "CATSPACE 3D",
@@ -15,13 +33,21 @@ export function buildQuotationPdfPayload(input: QuotationPayload) {
     paymentTerms: input.paymentTerms || "Termin pembayaran belum diatur",
     logoUrl: input.logoUrl || "",
     lines: input.rows.map(row => ({ text: `${row.label} — ${row.qty} ${row.unit}`, amount: input.rows.length ? Number(row.amount) : 0 })),
-    totalLabel: "Estimated total",
-    total: Number(input.total),
+    subtotalLabel: "Subtotal",
+    subtotal,
+    taxRate,
+    taxLabel: `Tax (${taxRate}%)`,
+    tax,
+    totalLabel: "Grand total",
+    total: grandTotal,
     note: `Includes ${input.waste}% waste factor and ${input.coats} coats.`,
   };
 }
 
-export function buildWhatsAppQuotationUrl(input: Pick<QuotationPayload, "projectName" | "projectId" | "total" | "rows"> & Partial<Pick<QuotationPayload, "documentNumber" | "customerName" | "customerPhone" | "paymentTerms">>, money: (value: number) => string) {
-  const text = [`CATSPACE 3D — ${input.projectName}`, `Dokumen: ${input.documentNumber || input.projectId.slice(0, 12).toUpperCase()}`, `Customer: ${input.customerName || "Pelanggan"}${input.customerPhone ? ` · ${input.customerPhone}` : ""}`, `Quotation: ${money(input.total)}`, ...input.rows.map(row => `• ${row.label}: ${row.qty} ${row.unit} — ${money(Number(row.amount))}`), `Termin: ${input.paymentTerms || "Sesuai kesepakatan"}`, `Ref: ${input.projectId.slice(0, 12).toUpperCase()}`].join("\n");
+export function buildWhatsAppQuotationUrl(input: Pick<QuotationPayload, "projectName" | "projectId" | "total" | "rows"> & Partial<Pick<QuotationPayload, "documentNumber" | "customerName" | "customerPhone" | "paymentTerms" | "taxRate">>, money: (value: number) => string) {
+  const subtotal = Number(input.total);
+  const taxRate = Math.max(0, Number(input.taxRate) || 0);
+  const tax = Math.round(subtotal * taxRate / 100);
+  const text = [`CATSPACE 3D — ${input.projectName}`, `Dokumen: ${input.documentNumber || input.projectId.slice(0, 12).toUpperCase()}`, `Customer: ${input.customerName || "Pelanggan"}${input.customerPhone ? ` · ${input.customerPhone}` : ""}`, `Subtotal: ${money(subtotal)}`, `Pajak (${taxRate}%): ${money(tax)}`, `Grand total: ${money(subtotal + tax)}`, ...input.rows.map(row => `• ${row.label}: ${row.qty} ${row.unit} — ${money(Number(row.amount))}`), `Termin: ${input.paymentTerms || "Sesuai kesepakatan"}`, `Ref: ${input.projectId.slice(0, 12).toUpperCase()}`].join("\n");
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
