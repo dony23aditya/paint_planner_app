@@ -1,7 +1,7 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { ENV } from "./_core/env";
-import { InsertPaintProject, InsertProjectPhoto, InsertUser, paintProjects, projectPhotos, users } from "../drizzle/schema";
+import { InsertPaintProduct, InsertPaintProject, InsertProjectPhoto, InsertUser, paintProductPrices, paintProducts, paintProjects, projectPhotos, users } from "../drizzle/schema";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -86,4 +86,30 @@ export async function addProjectPhoto(photo: InsertProjectPhoto) {
   if (!db) throw new Error("Database is not configured");
   await db.insert(projectPhotos).values(photo);
   return listProjectPhotos(photo.projectPublicId);
+}
+
+export async function listPaintProducts(region: string) {
+  const db = await getDb();
+  if (!db) return [];
+  const rows = await db.select().from(paintProducts).where(eq(paintProducts.active, 1));
+  const prices = await db.select().from(paintProductPrices).where(eq(paintProductPrices.region, region));
+  return rows.map(product => ({ ...product, sizes: JSON.parse(product.sizes) as number[], pricePerLitre: prices.find(price => price.productId === product.productId)?.pricePerLitre ?? 0, region }));
+}
+
+export async function upsertPaintProduct(product: InsertPaintProduct, regionalPrices: Array<{ region: string; pricePerLitre: number }>) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.insert(paintProducts).values(product).onDuplicateKeyUpdate({ set: { name: product.name, type: product.type, coverage: product.coverage, sizes: product.sizes, active: product.active, updatedAt: new Date() } });
+  for (const price of regionalPrices) {
+    await db.delete(paintProductPrices).where(and(eq(paintProductPrices.productId, product.productId), eq(paintProductPrices.region, price.region)));
+    await db.insert(paintProductPrices).values({ productId: product.productId, region: price.region, pricePerLitre: price.pricePerLitre, currency: "IDR" });
+  }
+  return listPaintProducts(regionalPrices[0]?.region || "Jabodetabek");
+}
+
+export async function deletePaintProduct(productId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.update(paintProducts).set({ active: 0, updatedAt: new Date() }).where(eq(paintProducts.productId, productId));
+  return { success: true } as const;
 }

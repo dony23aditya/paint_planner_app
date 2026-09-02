@@ -15,6 +15,13 @@
       "when": 1788312563007,
       "tag": "0001_mature_rhodey",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1788313839936,
+      "tag": "0002_curious_blonde_phantom",
+      "breakpoints": true
     }
   ]
 }

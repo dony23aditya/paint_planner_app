@@ -63,3 +63,21 @@
 - [x] Hydrate quotation dan shopping list dari data proyek tersimpan saat proyek dibuka.
 - [x] Tambahkan Vitest untuk prosedur CRUD proyek publik dan validasi upload foto.
 - [x] Revisi status item fitur parsial dan riwayat permintaan setelah gap diselesaikan.
+
+## New user-requested improvements
+
+- [x] Mengganti preview visualizer menjadi scene isometrik/perspektif berlapis dengan wall plane, floor plane, ceiling/roof, bukaan, objek, dan shadow yang benar-benar menunjukkan kedalaman.
+- [x] Memperluas Color Studio dengan keluarga warna dan curated palettes tambahan berbasis referensi visual yang telah ditinjau.
+- [x] Menambahkan prosedur AI vision publik yang mengembalikan polygon mask dinding dan confidence, tanpa membocorkan credential ke client.
+- [x] Menambahkan UI upload foto before/after, overlay mask yang bisa dipilih, apply color, dan preview perbandingan.
+- [x] Menambahkan ekspor quotation langsung ke file PDF serta tombol share WhatsApp.
+- [x] Menambahkan tabel database katalog produk, wilayah harga, prosedur publik katalog, dan editor katalog.
+- [x] Menambahkan selector region yang mengubah harga dan hasil quotation secara live.
+- [x] Menambah regression tests untuk mask AI, katalog regional, dan ekspor/sharing helpers.
+
+## Verification follow-ups
+
+- [x] Menambahkan ceiling/roof plane nyata pada scene isometrik baru dan menghapus visualizer lama yang redundan.
+- [x] Mengekstrak helper PDF dan WhatsApp ke util bersama lalu menambahkan test deterministik untuk keduanya.
+
+- [x] Menghapus blok JSX preview visualizer lama yang masih tersembunyi, bukan hanya menyembunyikannya dengan CSS.
