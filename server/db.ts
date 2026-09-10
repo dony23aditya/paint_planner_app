@@ -1,7 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { ENV } from "./_core/env";
-import { InsertPaintProduct, InsertPaintProject, InsertProjectPhoto, InsertUser, paintProductPrices, paintProducts, paintProjects, projectPhotos, users } from "../drizzle/schema";
+import { InsertPaintProduct, InsertPaintProject, InsertProjectPhoto, InsertUser, paintProductPrices, paintProducts, paintProjects, projectPhotos, photoUploadChunks, photoUploadSessions, quotationRevisions, taxRegions, users } from "../drizzle/schema";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -71,6 +71,8 @@ export async function deletePaintProject(publicId: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   await db.delete(projectPhotos).where(eq(projectPhotos.projectPublicId, publicId));
+  await db.delete(quotationRevisions).where(eq(quotationRevisions.projectPublicId, publicId));
+  await db.delete(photoUploadSessions).where(eq(photoUploadSessions.projectPublicId, publicId));
   await db.delete(paintProjects).where(eq(paintProjects.publicId, publicId));
   return { success: true } as const;
 }
@@ -123,5 +125,76 @@ export async function deletePaintProduct(productId: string) {
   const db = await getDb();
   if (!db) throw new Error("Database is not configured");
   await db.update(paintProducts).set({ active: 0, updatedAt: new Date() }).where(eq(paintProducts.productId, productId));
+  return { success: true } as const;
+}
+
+export async function listTaxRegions() {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(taxRegions).orderBy(taxRegions.region);
+}
+
+export async function upsertTaxRegion(region: { region: string; taxRate: number; currency?: string }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.insert(taxRegions).values({ region: region.region, taxRate: region.taxRate, currency: region.currency ?? "IDR" }).onDuplicateKeyUpdate({ set: { taxRate: region.taxRate, currency: region.currency ?? "IDR", updatedAt: new Date() } });
+  return listTaxRegions();
+}
+
+export async function listQuotationRevisions(projectPublicId: string) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(quotationRevisions).where(eq(quotationRevisions.projectPublicId, projectPublicId)).orderBy(desc(quotationRevisions.revisionNumber));
+}
+
+export async function createQuotationRevision(projectPublicId: string, snapshotJson: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  const latest = await db.select({ revisionNumber: quotationRevisions.revisionNumber }).from(quotationRevisions).where(eq(quotationRevisions.projectPublicId, projectPublicId)).orderBy(desc(quotationRevisions.revisionNumber)).limit(1);
+  const revisionNumber = (latest[0]?.revisionNumber ?? 0) + 1;
+  await db.insert(quotationRevisions).values({ projectPublicId, revisionNumber, snapshotJson });
+  return listQuotationRevisions(projectPublicId);
+}
+
+export async function createPhotoUploadSession(session: { uploadId: string; projectPublicId: string; fileName: string; mimeType: string; totalChunks: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.insert(photoUploadSessions).values({ ...session, receivedChunks: 0, status: "uploading" });
+  return getPhotoUploadSession(session.uploadId);
+}
+
+export async function getPhotoUploadSession(uploadId: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const rows = await db.select().from(photoUploadSessions).where(eq(photoUploadSessions.uploadId, uploadId)).limit(1);
+  return rows[0];
+}
+
+export async function addPhotoUploadChunk(chunk: { uploadId: string; chunkIndex: number; fileKey: string; byteSize: number }) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.insert(photoUploadChunks).values(chunk).onDuplicateKeyUpdate({ set: { fileKey: chunk.fileKey, byteSize: chunk.byteSize } });
+  const chunks = await db.select().from(photoUploadChunks).where(eq(photoUploadChunks.uploadId, chunk.uploadId));
+  await db.update(photoUploadSessions).set({ receivedChunks: chunks.length, updatedAt: new Date() }).where(eq(photoUploadSessions.uploadId, chunk.uploadId));
+  return { receivedChunks: chunks.length };
+}
+
+export async function listPhotoUploadChunks(uploadId: string) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(photoUploadChunks).where(eq(photoUploadChunks.uploadId, uploadId)).orderBy(photoUploadChunks.chunkIndex);
+}
+
+export async function completePhotoUploadSession(uploadId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.update(photoUploadSessions).set({ status: "complete", updatedAt: new Date() }).where(eq(photoUploadSessions.uploadId, uploadId));
+  return getPhotoUploadSession(uploadId);
+}
+
+export async function cancelPhotoUploadSession(uploadId: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database is not configured");
+  await db.update(photoUploadSessions).set({ status: "cancelled", updatedAt: new Date() }).where(eq(photoUploadSessions.uploadId, uploadId));
   return { success: true } as const;
 }

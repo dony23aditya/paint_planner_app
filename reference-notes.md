@@ -18,3 +18,14 @@ The isometric reference direction suggests a cutaway room/facade with visible wa
 ## Implementation decisions from research
 
 The new visualizer will use a layered SVG/CSS isometric scene with wall planes, floor plane, ceiling/roof, windows, furniture/facade details, perspective shadows, and target-surface controls. The photo feature will use AI vision to return a bounded wall polygon and confidence, then render an editable mask overlay and a before/after recolour view. Colour Studio will add named families, curated palette groups, HEX search, and expanded swatches; all colours are app-curated rather than copied wholesale from an external brand catalogue.
+
+## Follow-up visualiser research — 2026-09-02
+
+- PPG Paints visualizer emphasizes realistic visualization that accounts for room lighting, plus color families, curated palettes, color-name search, and photo upload. Reference: https://www.ppgpaints.com/color/color-tools/visualizer
+- Planner 5D emphasizes switching between 2D and 3D, viewing a room from every angle, virtual walkthroughs, floor-plan layout, doors/windows, and shareable high-resolution renderings. Reference: https://planner5d.com/use/room-planner-tool
+
+Implementation implications for CatSpace 3D:
+- Use a recognizably enclosed room: floor, back wall, two side walls, ceiling/roof, window/door openings, furniture silhouettes, and cast shadows.
+- Make perspective explicit with receding wall edges, floor grid lines, horizon/light cue, and camera/view controls rather than only overlapping flat cards.
+- Keep the existing editable color controls but make each control map to a visible surface in the scene.
+- Preserve the visual planning workflow: room template, lighting mode, color surfaces, and save-to-project.

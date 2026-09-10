@@ -9,6 +9,9 @@ import { canContinueImport, canSubmitImport, createImportFlow, importProgressVal
 import { buildPaintProjectPayload } from "../shared/projectPayload";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
+import { getVisualizerSceneProfile } from "../shared/scene";
+import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
+import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
 
 const dbMocks = vi.hoisted(() => ({
   listPaintProjects: vi.fn(async () => []),
@@ -23,15 +26,25 @@ const dbMocks = vi.hoisted(() => ({
   upsertPaintProduct: vi.fn(async (input: any) => [input]),
   bulkUpsertPaintProducts: vi.fn(async (input: any) => ({ imported: input.length })),
   deletePaintProduct: vi.fn(async () => ({ success: true })),
+  listTaxRegions: vi.fn(async () => [{ id: 1, region: "Bandung", taxRate: 11, currency: "IDR" }]),
+  upsertTaxRegion: vi.fn(async (input: any) => [{ id: 1, ...input }]),
+  listQuotationRevisions: vi.fn(async () => []),
+  createQuotationRevision: vi.fn(async (projectPublicId: string, snapshotJson: string) => [{ projectPublicId, revisionNumber: 1, snapshotJson }]),
+  createPhotoUploadSession: vi.fn(async (input: any) => ({ ...input, status: "uploading", receivedChunks: 0 })),
+  getPhotoUploadSession: vi.fn(async (uploadId: string) => ({ uploadId, projectPublicId: "public-project-1", fileName: "room.png", mimeType: "image/png", totalChunks: 2, receivedChunks: 0, status: "uploading" })),
+  addPhotoUploadChunk: vi.fn(async () => ({ receivedChunks: 1 })),
+  listPhotoUploadChunks: vi.fn(async () => [{ chunkIndex: 0, fileKey: "chunk-0", byteSize: 2 }, { chunkIndex: 1, fileKey: "chunk-1", byteSize: 2 }]),
+  completePhotoUploadSession: vi.fn(async () => ({ status: "complete" })),
+  cancelPhotoUploadSession: vi.fn(async () => ({ success: true })),
 }));
-const storageMock = vi.hoisted(() => ({ storagePut: vi.fn(async () => ({ key: "public-projects/mock/photo.png", url: "/manus-storage/public-projects/mock/photo.png" })) }));
+const storageMock = vi.hoisted(() => ({ storagePut: vi.fn(async () => ({ key: "public-projects/mock/photo.png", url: "/manus-storage/public-projects/mock/photo.png" })), storageGetSignedUrl: vi.fn(async (key: string) => `https://storage.test/${key}`) }));
 const llmMock = vi.hoisted(() => ({ invokeLLM: vi.fn(async () => ({ choices: [{ message: { content: JSON.stringify({ points: [{ x: 0.1, y: 0.2 }, { x: 0.9, y: 0.2 }, { x: 0.88, y: 0.85 }, { x: 0.12, y: 0.85 }], confidence: 94 }) } }] })) }));
 vi.mock("./db", () => dbMocks);
 vi.mock("./storage", () => storageMock);
 vi.mock("./_core/llm", () => llmMock);
 import { appRouter } from "./routers";
 
-const payload = { publicId: "public-project-1", name: "Rumah Mock", projectType: "indoor" as const, calculatorInputs: "{}", selectedColors: "{}", shoppingList: "[]", quotationItems: "[]", totals: "{}" };
+const payload = { publicId: "public-project-1", name: "Rumah Mock", projectType: "indoor" as const, calculatorInputs: "{}", selectedColors: "{}", shoppingList: "[]", quotationItems: "[]", quotationMeta: JSON.stringify({ taxRegion: "Bandung", taxRate: 11 }), totals: "{}" };
 const caller = () => appRouter.createCaller({ user: null, req: {} as any, res: {} as any });
 
 describe("paint planning", () => {
@@ -62,14 +75,14 @@ describe("paint planning", () => {
     expect(taxedPayload.subtotal).toBe(1250000);
     expect(taxedPayload.tax).toBe(137500);
     expect(taxedPayload.total).toBe(1387500);
-    const quotationMeta = { documentNumber: "QT-1", customerName: "Ayu", customerPhone: "", paymentTerms: "50% DP", taxRate: 11, logoUrl: "" };
+    const quotationMeta = { documentNumber: "QT-1", customerName: "Ayu", customerPhone: "", paymentTerms: "50% DP", taxRegion: "Bandung", taxRate: 11, logoUrl: "" };
     const projectPayload = buildPaintProjectPayload({ publicId: "public-project-1", name: "Rumah Demo", projectType: "indoor", calculatorInputs: { coats: 2 }, selectedColors: {}, shoppingList: [], quotationItems: [], quotationMeta, totals: { total: 1250000 } });
     expect(projectPayload.quotationMeta).toContain('"taxRate":11');
     expect(hydrateQuotationMeta(projectPayload.quotationMeta, { ...quotationMeta, taxRate: 0 }).taxRate).toBe(11);
     expect(payload.documentNumber).toBe("QT-2026-001");
     expect(payload.customerName).toBe("Ayu");
     expect(payload.paymentTerms).toBe("50% DP");
-    const url = buildWhatsAppQuotationUrl({ projectName: "Rumah Demo", projectId: "public-project-1", total: 1250000, rows, documentNumber: "QT-2026-001", customerName: "Ayu", paymentTerms: "50% DP" }, value => `Rp ${value}`);
+    const url = buildWhatsAppQuotationUrl({ projectName: "Rumah Demo", projectId: "public-project-1", total: 1250000, rows, documentNumber: "QT-2026-001", customerName: "Ayu", paymentTerms: "50% DP", taxRegion: "Bandung", taxRate: 11 }, value => `Rp ${value}`);
     expect(url.startsWith("https://wa.me/?text=")).toBe(true);
     expect(decodeURIComponent(url)).toContain("Interior Premium: 5 L");
     expect(decodeURIComponent(url)).toContain("QT-2026-001");
@@ -164,5 +177,58 @@ describe("paint planning", () => {
     await caller().projects.uploadPhoto({ publicId: payload.publicId, fileName: "room.png", mimeType: "image/png", dataUrl: "data:image/png;base64,aGk=" });
     expect(storageMock.storagePut).toHaveBeenCalled();
     expect(dbMocks.addProjectPhoto).toHaveBeenCalledWith(expect.objectContaining({ projectPublicId: payload.publicId, fileKey: expect.any(String), fileUrl: expect.any(String) }));
+  });
+});
+
+
+describe("workspace upgrades", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("keeps the visualizer geometry recognizably spatial", () => {
+    const profile = getVisualizerSceneProfile("indoor", "living-room");
+    expect(profile.hasPerspective).toBe(true);
+    expect(profile.hasDepthShadow).toBe(true);
+    expect(profile.surfaces).toEqual(["back-wall", "left-wall", "right-wall", "ceiling", "floor"]);
+    expect(profile.depthLayers.floor).toBeGreaterThan(0);
+  });
+
+  it("serves and updates tax configuration per region", async () => {
+    const regions = await caller().taxes.regions();
+    expect(regions[0]?.region).toBe("Bandung");
+    await caller().taxes.upsert({ region: "Bali", taxRate: 12, currency: "IDR" });
+    expect(dbMocks.upsertTaxRegion).toHaveBeenCalledWith({ region: "Bali", taxRate: 12, currency: "IDR" });
+  });
+
+  it("creates and lists quotation revisions publicly", async () => {
+    await caller().projects.revisions.create({ publicId: payload.publicId, snapshotJson: JSON.stringify({ quotationMeta: { taxRegion: "Bandung", taxRate: 11 } }) });
+    await caller().projects.revisions.list({ publicId: payload.publicId });
+    expect(dbMocks.createQuotationRevision).toHaveBeenCalledWith(payload.publicId, expect.stringContaining("taxRate"));
+    expect(dbMocks.listQuotationRevisions).toHaveBeenCalledWith(payload.publicId);
+  });
+
+  it("views and restores quotation revision metadata and line items", () => {
+    const snapshotJson = JSON.stringify({ quotationMeta: { documentNumber: "QT-REV-02", customerName: "Budi", taxRegion: "Bali", taxRate: 12 }, quotationItems: [{ label: "Exterior Paint", qty: 4, unit: "L", amount: 800000 }], totals: { subtotal: 800000, tax: 96000, total: 896000 } });
+    const viewed = parseQuotationRevisionSnapshot(snapshotJson);
+    expect(viewed.quotationMeta?.documentNumber).toBe("QT-REV-02");
+    const restored = restoreQuotationRevision(snapshotJson, { documentNumber: "OLD", customerName: "Old", customerPhone: "", paymentTerms: "COD", taxRegion: "Bandung", taxRate: 11, logoUrl: "" }, []);
+    expect(restored.quotationMeta.customerName).toBe("Budi");
+    expect(restored.quotationMeta.taxRate).toBe(12);
+    expect(restored.quotationItems[0]?.label).toBe("Exterior Paint");
+  });
+
+  it("rejects invalid photo files consistently across upload entry points", () => {
+    expect(validateProjectPhoto({ type: "image/png", size: PHOTO_MAX_BYTES }).ok).toBe(true);
+    expect(validateProjectPhoto({ type: "image/gif", size: 100 }).ok).toBe(false);
+    expect(validateProjectPhoto({ type: "image/jpeg", size: PHOTO_MAX_BYTES + 1 }).ok).toBe(false);
+  });
+
+  it("starts, uploads a chunk, and cancels an upload session without finalizing it", async () => {
+    await caller().projects.uploadStart({ publicId: payload.publicId, uploadId: "upload-session-001", fileName: "room.png", mimeType: "image/png", totalChunks: 2 });
+    await caller().projects.uploadChunk({ uploadId: "upload-session-001", chunkIndex: 0, dataUrl: "data:image/png;base64,aGk=" });
+    await caller().projects.uploadCancel({ uploadId: "upload-session-001" });
+    expect(dbMocks.createPhotoUploadSession).toHaveBeenCalledWith(expect.objectContaining({ projectPublicId: payload.publicId, totalChunks: 2 }));
+    expect(storageMock.storagePut).toHaveBeenCalledWith(expect.stringContaining("chunks/upload-session-001/0.bin"), expect.any(Buffer), "application/octet-stream");
+    expect(dbMocks.cancelPhotoUploadSession).toHaveBeenCalledWith("upload-session-001");
+    expect(dbMocks.completePhotoUploadSession).not.toHaveBeenCalled();
   });
 });

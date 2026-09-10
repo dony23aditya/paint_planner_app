@@ -4,8 +4,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { invokeLLM } from "./_core/llm";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router } from "./_core/trpc";
-import { addProjectPhoto, bulkUpsertPaintProducts, createPaintProject, deletePaintProduct, deletePaintProject, getPaintProject, listPaintProducts, listPaintProjects, listProjectPhotos, updatePaintProject, updateProjectPhotoMask, upsertPaintProduct } from "./db";
-import { storagePut } from "./storage";
+import { addPhotoUploadChunk, addProjectPhoto, bulkUpsertPaintProducts, cancelPhotoUploadSession, completePhotoUploadSession, createPhotoUploadSession, createPaintProject, createQuotationRevision, deletePaintProduct, deletePaintProject, getPaintProject, getPhotoUploadSession, listPaintProducts, listPaintProjects, listProjectPhotos, listPhotoUploadChunks, listQuotationRevisions, listTaxRegions, updatePaintProject, updateProjectPhotoMask, upsertPaintProduct, upsertTaxRegion } from "./db";
+import { storageGetSignedUrl, storagePut } from "./storage";
 
 const jsonText = z.string().max(200_000);
 const projectPayload = z.object({
@@ -19,12 +19,26 @@ const fallbackProducts = [
   { id: "waterproof-flex", productId: "waterproof-flex", name: "Waterproof Flex", coverage: 8, sizes: [1, 4, 20], pricePerLitre: 220000, type: "Waterproof", region: "Jabodetabek" },
 ];
 const regionPriceFactor: Record<string, number> = { Jabodetabek: 1, Bandung: 0.98, Surabaya: 1.02, Bali: 1.06, Makassar: 1.09 };
+const fallbackTaxRegions = [
+  { id: 0, region: "Jabodetabek", taxRate: 11, currency: "IDR" },
+  { id: 0, region: "Bandung", taxRate: 11, currency: "IDR" },
+  { id: 0, region: "Surabaya", taxRate: 11, currency: "IDR" },
+  { id: 0, region: "Bali", taxRate: 11, currency: "IDR" },
+  { id: 0, region: "Makassar", taxRate: 11, currency: "IDR" },
+];
 
 export const appRouter = router({
   system: systemRouter,
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => { const cookieOptions = getSessionCookieOptions(ctx.req); ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 }); return { success: true } as const; }),
+  }),
+  taxes: router({
+    regions: publicProcedure.query(async () => {
+      const stored = await listTaxRegions();
+      return stored.length ? stored : fallbackTaxRegions;
+    }),
+    upsert: publicProcedure.input(z.object({ region: z.string().trim().min(2).max(80), taxRate: z.number().int().min(0).max(100), currency: z.string().trim().length(3).default("IDR") })).mutation(({ input }) => upsertTaxRegion(input)),
   }),
   catalog: router({
     products: publicProcedure.input(z.object({ region: z.string().trim().min(2).max(80).default("Jabodetabek") })).query(async ({ input }) => {
@@ -41,9 +55,34 @@ export const appRouter = router({
     list: publicProcedure.query(() => listPaintProjects()),
     get: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64) })).query(({ input }) => getPaintProject(input.publicId)),
     photos: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64) })).query(({ input }) => listProjectPhotos(input.publicId)),
+    revisions: router({
+      list: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64) })).query(({ input }) => listQuotationRevisions(input.publicId)),
+      create: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64), snapshotJson: jsonText })).mutation(({ input }) => createQuotationRevision(input.publicId, input.snapshotJson)),
+    }),
     create: publicProcedure.input(projectPayload).mutation(({ input }) => createPaintProject(input)),
     update: publicProcedure.input(projectPayload).mutation(({ input }) => updatePaintProject(input.publicId, input)),
     remove: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64) })).mutation(({ input }) => deletePaintProject(input.publicId)),
+    uploadStart: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64), uploadId: z.string().min(12).max(96), fileName: z.string().min(1).max(255), mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), totalChunks: z.number().int().min(1).max(200) })).mutation(({ input }) => createPhotoUploadSession({ uploadId: input.uploadId, projectPublicId: input.publicId, fileName: input.fileName, mimeType: input.mimeType, totalChunks: input.totalChunks })),
+    uploadChunk: publicProcedure.input(z.object({ uploadId: z.string().min(12).max(96), chunkIndex: z.number().int().min(0).max(199), dataUrl: z.string().max(2_000_000) })).mutation(async ({ input }) => {
+      const session = await getPhotoUploadSession(input.uploadId);
+      if (!session || session.status !== "uploading") throw new Error("Upload session is not active");
+      const match = input.dataUrl.match(/^data:[^;]+;base64,(.+)$/); if (!match) throw new Error("Invalid chunk data");
+      const buffer = Buffer.from(match[1], "base64");
+      const stored = await storagePut(`public-projects/${session.projectPublicId}/chunks/${input.uploadId}/${input.chunkIndex}.bin`, buffer, "application/octet-stream");
+      return addPhotoUploadChunk({ uploadId: input.uploadId, chunkIndex: input.chunkIndex, fileKey: stored.key, byteSize: buffer.length });
+    }),
+    uploadComplete: publicProcedure.input(z.object({ uploadId: z.string().min(12).max(96) })).mutation(async ({ input }) => {
+      const session = await getPhotoUploadSession(input.uploadId); if (!session) throw new Error("Upload session not found");
+      const chunks = await listPhotoUploadChunks(input.uploadId);
+      if (session.status !== "uploading" || chunks.length !== session.totalChunks) throw new Error("Upload is incomplete");
+      const buffers: Buffer[] = [];
+      for (const chunk of chunks) { const signedUrl = await storageGetSignedUrl(chunk.fileKey); const response = await fetch(signedUrl); if (!response.ok) throw new Error("Unable to assemble upload chunk"); buffers.push(Buffer.from(await response.arrayBuffer())); }
+      const stored = await storagePut(`public-projects/${session.projectPublicId}/${Date.now()}-${session.fileName.replace(/[^a-zA-Z0-9._-]/g, "-")}`, Buffer.concat(buffers), session.mimeType);
+      const photos = await addProjectPhoto({ projectPublicId: session.projectPublicId, fileKey: stored.key, fileUrl: stored.url, fileName: session.fileName, mimeType: session.mimeType, targetSurface: "wall" });
+      await completePhotoUploadSession(input.uploadId);
+      return { photos, fileUrl: stored.url };
+    }),
+    uploadCancel: publicProcedure.input(z.object({ uploadId: z.string().min(12).max(96) })).mutation(({ input }) => cancelPhotoUploadSession(input.uploadId)),
     uploadPhoto: publicProcedure.input(z.object({ publicId: z.string().min(8).max(64), fileName: z.string().min(1).max(255), mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), dataUrl: z.string().max(8_000_000) })).mutation(async ({ input }) => {
       const match = input.dataUrl.match(/^data:[^;]+;base64,(.+)$/); if (!match) throw new Error("Invalid image data");
       const buffer = Buffer.from(match[1], "base64"); if (buffer.length > 5_000_000) throw new Error("Image is too large; maximum is 5 MB");

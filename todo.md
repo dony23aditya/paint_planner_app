@@ -134,3 +134,20 @@
 
 - [x] Tambahkan helper pembangun payload project yang dipakai create/update agar test dapat memverifikasi quotationMeta.taxRate dan hydration melalui payload nyata.
 - [x] Tambahkan helper submit guard yang mengembalikan false saat import cancelled dan test bahwa mutation bulk tidak dipanggil.
+
+## New user-requested improvements
+
+- [x] Merombak scene Visualiser agar punya perspektif/isometric camera, wall plane, floor plane, ceiling/roof, side walls, bukaan, furnitur, garis perspektif, depth shadow, dan kontrol yang terbaca sebagai ruang 3D.
+- [x] Menambahkan konfigurasi tarif pajak per wilayah dan memakai tarif aktif pada quotation, preview, PDF, WhatsApp, save, serta hydration.
+- [x] Menambahkan riwayat revisi quotation yang menyimpan snapshot metadata/line items/totals dan menyediakan daftar revisi serta restore/view.
+- [x] Menambahkan upload foto berbasis chunk dengan progress nyata, cancel, validasi ukuran/tipe, dan penyelesaian upload ke storage tanpa mengirim file besar sekaligus.
+- [x] Menambahkan regression test untuk tax region, quotation revision, chunk progress/cancel, dan helper scene geometry.
+
+## Final verification gaps
+
+- [x] Menambahkan aksi view/detail revision snapshot di UI quotation history dan menguji restore serta view.
+- [x] Menghubungkan semua input upload foto ke helper validasi type/size yang sama, menyamakan batas ukuran UI dengan chunk uploader, dan menambahkan regression test invalid file.
+
+## Final verification gap
+
+- [x] Menambahkan helper murni untuk membuka detail dan me-restore snapshot quotation, lalu menambahkan regression test metadata serta line items yang dipulihkan.
