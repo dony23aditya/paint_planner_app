@@ -151,3 +151,9 @@
 ## Final verification gap
 
 - [x] Menambahkan helper murni untuk membuka detail dan me-restore snapshot quotation, lalu menambahkan regression test metadata serta line items yang dipulihkan.
+
+## New UI change request
+
+- [x] Menghapus pilihan Outdoor dari form Calculator agar hanya tersisa satu form input.
+- [x] Mengubah label form Indoor menjadi Hitung Spesifikasi pada menu Calculator.
+- [x] Menjalankan test, typecheck, build, dan verifikasi preview setelah perubahan Calculator.

@@ -12,6 +12,7 @@ import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi
 import { getVisualizerSceneProfile } from "../shared/scene";
 import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
 import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
+import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS } from "../shared/calculator";
 
 const dbMocks = vi.hoisted(() => ({
   listPaintProjects: vi.fn(async () => []),
@@ -49,6 +50,12 @@ const caller = () => appRouter.createCaller({ user: null, req: {} as any, res: {
 
 describe("paint planning", () => {
   beforeEach(() => vi.clearAllMocks());
+
+  it("exposes one Calculator form named Hitung Spesifikasi", () => {
+    expect(CALCULATOR_FORM_LABEL).toBe("Hitung Spesifikasi");
+    expect(CALCULATOR_FORM_OPTIONS).toEqual(["Hitung Spesifikasi"]);
+    expect(CALCULATOR_FORM_OPTIONS).not.toContain("Outdoor");
+  });
 
   it("calculates flexible openings, waste, and product-size containers", () => {
     const result = calculatePaintEstimate({ length: 6, width: 4, height: 3, doors: 2, doorWidth: 0.9, doorHeight: 2.1, windows: 4, windowWidth: 1.2, windowHeight: 1.2, coats: 2, waste: 10, coverage: 12, price: 175000, labour: 675000, containerSizes: [20, 5, 2.5, 1] });
