@@ -42,7 +42,7 @@ export function buildQuotationPdfPayload(input: QuotationPayload) {
     tax,
     totalLabel: "Grand total",
     total: grandTotal,
-    note: `Includes ${input.waste}% waste factor and ${input.coats} coats.`,
+    note: `Termasuk cadangan ${input.waste}% dan ${input.coats} lapisan.`,
   };
 }
 

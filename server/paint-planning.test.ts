@@ -12,7 +12,7 @@ import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi
 import { getVisualizerSceneProfile } from "../shared/scene";
 import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
 import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
-import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS } from "../shared/calculator";
+import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS, ROOM_PRESETS } from "../shared/calculator";
 
 const dbMocks = vi.hoisted(() => ({
   listPaintProjects: vi.fn(async () => []),
@@ -55,6 +55,11 @@ describe("paint planning", () => {
     expect(CALCULATOR_FORM_LABEL).toBe("Hitung Spesifikasi");
     expect(CALCULATOR_FORM_OPTIONS).toEqual(["Hitung Spesifikasi"]);
     expect(CALCULATOR_FORM_OPTIONS).not.toContain("Outdoor");
+  });
+
+  it("provides practical room-size presets for fast specification input", () => {
+    expect(ROOM_PRESETS.map(preset => preset.id)).toEqual(["kamar-tidur", "ruang-keluarga", "ruang-tamu", "ruang-besar"]);
+    expect(ROOM_PRESETS.find(preset => preset.id === "ruang-keluarga")).toMatchObject({ length: 6, width: 4, height: 3 });
   });
 
   it("calculates flexible openings, waste, and product-size containers", () => {
