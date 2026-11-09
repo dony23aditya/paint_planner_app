@@ -23,9 +23,9 @@ export function buildQuotationPdfPayload(input: QuotationPayload) {
   const tax = Math.round(subtotal * taxRate / 100);
   const grandTotal = subtotal + tax;
   return {
-    filename: `${input.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-quotation.pdf`,
+    filename: `${input.projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-penawaran.pdf`,
     heading: "CATSPACE 3D",
-    title: "Project quotation",
+    title: "Penawaran proyek",
     subtitle: `${input.projectName} · ${input.projectType}`,
     reference: input.projectId.slice(0, 12).toUpperCase(),
     documentNumber: input.documentNumber || `QT-${input.projectId.slice(0, 8).toUpperCase()}`,
@@ -40,7 +40,7 @@ export function buildQuotationPdfPayload(input: QuotationPayload) {
     taxRate,
     taxLabel: `Pajak ${input.taxRegion ? `· ${input.taxRegion} ` : ""}(${taxRate}%)`,
     tax,
-    totalLabel: "Grand total",
+    totalLabel: "Total keseluruhan",
     total: grandTotal,
     note: `Termasuk cadangan ${input.waste}% dan ${input.coats} lapisan.`,
   };
@@ -50,6 +50,6 @@ export function buildWhatsAppQuotationUrl(input: Pick<QuotationPayload, "project
   const subtotal = Number(input.total);
   const taxRate = Math.max(0, Number(input.taxRate) || 0);
   const tax = Math.round(subtotal * taxRate / 100);
-  const text = [`CATSPACE 3D — ${input.projectName}`, `Dokumen: ${input.documentNumber || input.projectId.slice(0, 12).toUpperCase()}`, `Customer: ${input.customerName || "Pelanggan"}${input.customerPhone ? ` · ${input.customerPhone}` : ""}`, `Subtotal: ${money(subtotal)}`, `Pajak ${input.taxRegion ? `· ${input.taxRegion} ` : ""}(${taxRate}%): ${money(tax)}`, `Grand total: ${money(subtotal + tax)}`, ...input.rows.map(row => `• ${row.label}: ${row.qty} ${row.unit} — ${money(Number(row.amount))}`), `Termin: ${input.paymentTerms || "Sesuai kesepakatan"}`, `Ref: ${input.projectId.slice(0, 12).toUpperCase()}`].join("\n");
+  const text = [`CATSPACE 3D — ${input.projectName}`, `Dokumen: ${input.documentNumber || input.projectId.slice(0, 12).toUpperCase()}`, `Pelanggan: ${input.customerName || "Pelanggan"}${input.customerPhone ? ` · ${input.customerPhone}` : ""}`, `Subtotal: ${money(subtotal)}`, `Pajak ${input.taxRegion ? `· ${input.taxRegion} ` : ""}(${taxRate}%): ${money(tax)}`, `Total keseluruhan: ${money(subtotal + tax)}`, ...input.rows.map(row => `• ${row.label}: ${row.qty} ${row.unit} — ${money(Number(row.amount))}`), `Termin: ${input.paymentTerms || "Sesuai kesepakatan"}`, `Referensi: ${input.projectId.slice(0, 12).toUpperCase()}`].join("\n");
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

@@ -58,7 +58,7 @@ describe("paint planning", () => {
   });
 
   it("provides practical room-size presets for fast specification input", () => {
-    expect(ROOM_PRESETS.map(preset => preset.id)).toEqual(["kamar-tidur", "ruang-keluarga", "ruang-tamu", "ruang-besar"]);
+    expect(ROOM_PRESETS.map(preset => preset.id)).toEqual(["kamar-tidur", "ruang-keluarga", "ruang-tamu", "ruang-besar", "dapur", "kamar-mandi", "garasi"]);
     expect(ROOM_PRESETS.find(preset => preset.id === "ruang-keluarga")).toMatchObject({ length: 6, width: 4, height: 3 });
   });
 
@@ -80,7 +80,7 @@ describe("paint planning", () => {
   it("builds deterministic PDF payload and WhatsApp share URL", () => {
     const rows = [{ label: "Interior Premium", qty: 5, unit: "L", amount: 875000 }];
     const payload = buildQuotationPdfPayload({ projectName: "Rumah Demo", projectType: "Indoor", projectId: "public-project-1", total: 1250000, waste: 10, coats: 2, rows, documentNumber: "QT-2026-001", customerName: "Ayu", customerPhone: "08123", paymentTerms: "50% DP" });
-    expect(payload.filename).toBe("rumah-demo-quotation.pdf");
+    expect(payload.filename).toBe("rumah-demo-penawaran.pdf");
     expect(payload.lines[0]).toEqual({ text: "Interior Premium — 5 L", amount: 875000 });
     expect(payload.total).toBe(1250000);
     const taxedPayload = buildQuotationPdfPayload({ projectName: "Rumah Demo", projectType: "Indoor", projectId: "public-project-1", total: 1250000, waste: 10, coats: 2, rows, taxRate: 11 });
@@ -92,12 +92,15 @@ describe("paint planning", () => {
     expect(projectPayload.quotationMeta).toContain('"taxRate":11');
     expect(hydrateQuotationMeta(projectPayload.quotationMeta, { ...quotationMeta, taxRate: 0 }).taxRate).toBe(11);
     expect(payload.documentNumber).toBe("QT-2026-001");
+    expect(payload.totalLabel).toBe("Total keseluruhan");
+    expect(payload.note).toContain("cadangan");
     expect(payload.customerName).toBe("Ayu");
     expect(payload.paymentTerms).toBe("50% DP");
     const url = buildWhatsAppQuotationUrl({ projectName: "Rumah Demo", projectId: "public-project-1", total: 1250000, rows, documentNumber: "QT-2026-001", customerName: "Ayu", paymentTerms: "50% DP", taxRegion: "Bandung", taxRate: 11 }, value => `Rp ${value}`);
     expect(url.startsWith("https://wa.me/?text=")).toBe(true);
     expect(decodeURIComponent(url)).toContain("Interior Premium: 5 L");
     expect(decodeURIComponent(url)).toContain("QT-2026-001");
+    expect(decodeURIComponent(url)).toContain("Total keseluruhan");
     expect(decodeURIComponent(url)).toContain("50% DP");
   });
 
