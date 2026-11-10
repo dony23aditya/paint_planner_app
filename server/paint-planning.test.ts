@@ -199,12 +199,13 @@ describe("paint planning", () => {
 describe("workspace upgrades", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("keeps the visualizer geometry recognizably spatial", () => {
+  it("keeps the visualizer geometry recognizably spatial and open-plan", () => {
     const profile = getVisualizerSceneProfile("indoor", "living-room");
     expect(profile.hasPerspective).toBe(true);
     expect(profile.hasDepthShadow).toBe(true);
     expect(profile.surfaces).toEqual(["back-wall", "left-wall", "right-wall", "ceiling", "floor"]);
     expect(profile.depthLayers.floor).toBeGreaterThan(0);
+    expect(profile.openings).toEqual(["window", "door"]);
   });
 
   it("serves and updates tax configuration per region", async () => {
