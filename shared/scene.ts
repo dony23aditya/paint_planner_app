@@ -12,3 +12,11 @@ export function getVisualizerSceneProfile(projectType: "indoor" | "outdoor", roo
     openings: projectType === "outdoor" ? ["facade-window", "entry"] : ["window", "door"],
   } as const;
 }
+
+export function clampVisualizerZoom(value: number) {
+  return Math.min(1.35, Math.max(0.78, value));
+}
+
+export function clampFurniturePosition(value: number, min = 4, max = 96) {
+  return Math.min(max, Math.max(min, value));
+}

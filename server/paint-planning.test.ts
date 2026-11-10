@@ -9,7 +9,7 @@ import { canContinueImport, canSubmitImport, createImportFlow, importProgressVal
 import { buildPaintProjectPayload } from "../shared/projectPayload";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
-import { getVisualizerSceneProfile } from "../shared/scene";
+import { clampFurniturePosition, clampVisualizerZoom, getVisualizerSceneProfile } from "../shared/scene";
 import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
 import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
 import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS, ROOM_PRESETS } from "../shared/calculator";
@@ -206,6 +206,14 @@ describe("workspace upgrades", () => {
     expect(profile.surfaces).toEqual(["back-wall", "left-wall", "right-wall", "ceiling", "floor"]);
     expect(profile.depthLayers.floor).toBeGreaterThan(0);
     expect(profile.openings).toEqual(["window", "door"]);
+  });
+
+  it("clamps interactive camera zoom and draggable furniture positions", () => {
+    expect(clampVisualizerZoom(0.2)).toBe(0.78);
+    expect(clampVisualizerZoom(2)).toBe(1.35);
+    expect(clampFurniturePosition(-10)).toBe(4);
+    expect(clampFurniturePosition(120)).toBe(96);
+    expect(clampFurniturePosition(50)).toBe(50);
   });
 
   it("serves and updates tax configuration per region", async () => {
