@@ -114,27 +114,19 @@ export default function VisualizerScene({ visualizer, projectType, onMaterialCha
   const lightFilter = visualizer.light === "night" ? "brightness(.68) saturate(.78)" : visualizer.light === "sunset" ? "sepia(.14) saturate(1.18)" : "none";
   const roomLabel = sceneProfile.projectType === "outdoor" ? "FASAD / LUAR RUANGAN" : "RUANG KELUARGA / INTERIOR";
   const templateLabel = roomTemplateLabels[visualizer.roomTemplate] || visualizer.roomTemplate.replaceAll("-", " ");
-  const wallStyle: CSSProperties = { background: `linear-gradient(135deg, ${visualizer.wall}, ${visualizer.wall}dd)` };
-  const floorStyle: CSSProperties = { background: `linear-gradient(90deg, ${visualizer.floor} 0 3px, transparent 3px 100%), linear-gradient(${visualizer.floor}, ${visualizer.floor})`, backgroundSize: "48px 48px" };
 
   return <div className="relative min-h-[720px] overflow-hidden rounded-[4px] border-[3px] border-[#789756] bg-[#dbe2d0] shadow-[0_16px_30px_rgba(30,48,32,.22)]" style={{ filter: lightFilter }}>
     <div className="absolute inset-x-0 top-0 z-40 flex h-11 items-center justify-between border-b border-[#b5c299] bg-gradient-to-b from-[#eef4e0] to-[#cdddb8] px-3 text-[#344a2d] shadow-sm">
       <div className="flex items-center gap-2"><span className="font-serif text-xl font-bold tracking-[-.08em] text-[#6d9e35]">3Dream<span className="text-[#caa15b]">+</span></span><span className="hidden text-[9px] font-bold uppercase tracking-[.14em] sm:inline">Perencana ruang & material</span></div>
       <div className="flex items-center gap-1 text-xs"><button className="rounded border border-[#9aac80] bg-white px-2 py-1 font-bold">Simpan</button><button className="rounded border border-[#9aac80] bg-white px-2 py-1">↶</button><button className="rounded border border-[#9aac80] bg-white px-2 py-1">↷</button><button className="rounded border border-[#9aac80] bg-white px-2 py-1">Kamera</button><span className="ml-2 rounded border border-[#9aac80] bg-[#d9e5ca] px-1 py-1">BP</span><button className="border border-[#9aac80] bg-white px-2 py-1">2D</button><button className="border border-[#789756] bg-[#85b94e] px-2 py-1 font-bold text-white">3D</button></div>
     </div>
-    <div className="absolute inset-x-0 top-11 bottom-[150px] overflow-hidden" style={wallStyle}>
-      <div className="absolute inset-x-0 top-0 h-7 bg-gradient-to-b from-[#e7e6db] to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-[39%]" style={floorStyle} />
-      <div className="absolute inset-x-0 bottom-[36%] h-4 border-y-2 border-white/80" style={{ background: visualizer.trim }} />
-      {!isOutdoor && <WindowWall wall={visualizer.wall} accent={visualizer.accent} />}
-      <Bookshelf side="left" trim={visualizer.trim} /><Bookshelf side="right" trim={visualizer.trim} />
-      <Fireplace wall={visualizer.wall} />
-      <Rug accent={visualizer.accent} />
-      <Sofa className="bottom-[19%] left-[12%]" accent={visualizer.accent} back />
-      <Sofa className="bottom-[21%] right-[9%]" accent={visualizer.accent} />
-      <CoffeeTable />
-      <div className="absolute bottom-[19%] left-[6%] h-[20%] w-[5%] rounded-t-[45%] bg-[#8f9380] shadow-[0_15px_11px_rgba(20,25,25,.26)]"><div className="absolute bottom-0 left-1/2 h-1/2 w-3 -translate-x-1/2 bg-[#70513c]" /></div>
-      <div className="absolute bottom-[35%] left-0 right-0 h-3 bg-black/15 blur-sm" />
+    <div className="absolute inset-x-0 top-11 bottom-[150px] overflow-hidden bg-[#5c554d]">
+      <div className="absolute inset-0 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: "url('/manus-storage/catspace-living-room-render_67f8b8f2.jpg')" }} />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-black/20" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[68%] opacity-[.16] mix-blend-multiply" style={{ backgroundColor: visualizer.wall }} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[38%] opacity-[.13] mix-blend-color" style={{ backgroundColor: visualizer.floor }} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-[36%] h-2 bg-white/45" style={{ boxShadow: `0 -2px 0 ${visualizer.trim}` }} />
+      {isOutdoor && <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#86a68d]/25 to-transparent" />}
     </div>
     <div className="absolute left-3 top-[58px] z-20 rounded border border-white/70 bg-black/35 px-2 py-1 text-[10px] font-black tracking-[.12em] text-white">{roomLabel}</div>
     <div className="absolute right-3 top-[58px] z-20 rounded border border-white/70 bg-[#294329]/80 px-2 py-1 text-[10px] font-bold text-white">{templateLabel} · tampilan kamera</div>
