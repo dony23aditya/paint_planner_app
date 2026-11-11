@@ -88,8 +88,10 @@ describe("paint planning", () => {
     expect(taxedPayload.tax).toBe(137500);
     expect(taxedPayload.total).toBe(1387500);
     const quotationMeta = { documentNumber: "QT-1", customerName: "Ayu", customerPhone: "", paymentTerms: "50% DP", taxRegion: "Bandung", taxRate: 11, logoUrl: "" };
-    const projectPayload = buildPaintProjectPayload({ publicId: "public-project-1", name: "Rumah Demo", projectType: "indoor", calculatorInputs: { coats: 2 }, selectedColors: {}, shoppingList: [], quotationItems: [], quotationMeta, totals: { total: 1250000 } });
+    const projectPayload = buildPaintProjectPayload({ publicId: "public-project-1", name: "Rumah Demo", projectType: "indoor", calculatorInputs: { coats: 2 }, selectedColors: { wall: "#ffffff", camera: { yaw: 22, pitch: 18, zoom: 1.1 }, furniture: [{ id: "sofa-1", x: 42, y: 55 }] }, shoppingList: [], quotationItems: [], quotationMeta, totals: { total: 1250000 } });
     expect(projectPayload.quotationMeta).toContain('"taxRate":11');
+    expect(projectPayload.selectedColors).toContain('"yaw":22');
+    expect(JSON.parse(projectPayload.selectedColors).furniture[0].id).toBe("sofa-1");
     expect(hydrateQuotationMeta(projectPayload.quotationMeta, { ...quotationMeta, taxRate: 0 }).taxRate).toBe(11);
     expect(payload.documentNumber).toBe("QT-2026-001");
     expect(payload.totalLabel).toBe("Total keseluruhan");
