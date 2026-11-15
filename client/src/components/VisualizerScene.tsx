@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
 import type { PointerEvent as ReactPointerEvent, WheelEvent } from "react";
 import { clampVisualizerZoom } from "@shared/scene";
 
@@ -34,25 +35,49 @@ const materials = [
 const palette = ["#e8ddce", "#f8f5ee", "#d2c5b2", "#9aa39b", "#727a7e", "#34343a", "#8d4d3d", "#bd7857", "#c7a45a", "#6a7e68", "#d9d0c4", "#7b8da0"];
 
 function RoomScene({ visualizer, camera, roomLabel, dragging, onPointerDown, onPointerMove, onPointerUp, onWheel }: { visualizer: VisualizerState; camera: VisualizerCameraState; roomLabel: string; dragging: boolean; onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void; onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void; onPointerUp: () => void; onWheel: (event: WheelEvent<HTMLDivElement>) => void }) {
-  const transform = `perspective(1100px) rotateX(${camera.pitch}deg) rotateZ(${camera.yaw}deg) scale(${camera.zoom})`;
-  const night = visualizer.light === "night";
-  return <div onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onWheel={onWheel} className={`relative h-[380px] overflow-hidden rounded-xl border border-[#c8c1b3] bg-[#b9ab9b] ${dragging ? "cursor-grabbing" : "cursor-grab"}`}>
-    <div className={`absolute inset-0 transition-[filter] duration-300 ${night ? "brightness-[.58]" : visualizer.light === "sunset" ? "sepia-[.18] saturate-125" : ""}`}>
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,#fff8e8_0,#d7c9b7_42%,#82776d_100%)]" />
-      <div className="absolute inset-[9%] origin-center transition-transform duration-150" style={{ transform, transformStyle: "preserve-3d" }}>
-        <div className="absolute left-[15%] top-[4%] h-[60%] w-[67%] origin-bottom-left border-[7px] border-white/70 shadow-[0_22px_30px_rgba(51,38,29,.28)]" style={{ background: `linear-gradient(135deg, ${visualizer.wall}, ${visualizer.wall}cc)`, clipPath: "polygon(0 12%, 100% 0, 100% 100%, 0 84%)", transform: "translateZ(-80px)" }}>
-          <div className="absolute left-[13%] top-[18%] h-[31%] w-[48%] border-[6px] border-white/70 bg-[#8bb4bd]/70 shadow-inner"><div className="absolute inset-y-0 left-1/2 w-1 bg-white/60" /><div className="absolute inset-x-0 top-1/2 h-1 bg-white/60" /></div>
-          <div className="absolute right-[13%] top-[22%] h-2/3 w-[23%] bg-[#765344]/75" style={{ clipPath: "polygon(0 0, 100% 12%, 100% 100%, 0 100%)" }}><div className="absolute inset-2 bg-[#342d2b]/60" /></div>
-        </div>
-        <div className="absolute bottom-[2%] left-[8%] h-[42%] w-[82%] origin-top-left border-[7px] border-white/55 shadow-[0_26px_26px_rgba(51,38,29,.3)]" style={{ background: `linear-gradient(135deg, ${visualizer.floor}, ${visualizer.floor}bb)`, clipPath: "polygon(0 0, 82% 0, 100% 28%, 100% 100%, 17% 100%)", transform: "translateZ(40px)" }}>
-          <div className="absolute left-[28%] top-[18%] h-[28%] w-[39%] rounded-[45%] bg-[#d7d0c3]/80 shadow-[0_12px_12px_rgba(0,0,0,.22)]" /><div className="absolute left-[36%] top-[20%] h-12 w-32 rounded-lg bg-[#4d342b] shadow-[0_7px_0_rgba(0,0,0,.16)]" /><div className="absolute left-[14%] top-[37%] h-[28%] w-[29%] rounded-t-[42%] bg-[#f1eadb] shadow-[10px_12px_0_rgba(56,42,35,.2)]" /><div className="absolute right-[17%] top-[36%] h-20 w-8 rounded-full bg-[#6b8869] shadow-[0_0_0_9px_rgba(255,255,255,.25)]" />
-        </div>
-        <div className="absolute right-[2%] top-[10%] h-[55%] w-[21%] border-[7px] border-white/60 shadow-[14px_20px_25px_rgba(51,38,29,.24)]" style={{ background: `linear-gradient(160deg, ${visualizer.accent}, ${visualizer.accent}cc)`, clipPath: "polygon(0 0, 100% 10%, 100% 100%, 0 100%)", transform: "translateZ(-20px)" }}><div className="absolute left-[18%] top-[26%] h-[38%] w-[62%] border-4 border-white/45 bg-white/15" /></div>
-        <div className="absolute left-[11%] top-[62%] h-2 w-[72%] rounded-full" style={{ backgroundColor: visualizer.trim, transform: "translateZ(60px)" }} />
-      </div>
-    </div>
-    <span className="absolute left-3 top-3 rounded-md bg-[#173d48]/85 px-2 py-1 text-[10px] font-bold tracking-[.12em] text-white">{roomLabel}</span><span className="absolute right-3 top-3 rounded-md bg-white/85 px-2 py-1 text-[10px] font-bold text-[#173d48]">Seret untuk memutar · Scroll untuk zoom</span><span className="absolute bottom-3 left-3 rounded-md bg-white/85 px-2 py-1 text-[10px] font-bold text-[#173d48]">Warna dinding aktif · {visualizer.wall.toUpperCase()}</span>
-  </div>;
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<{ renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; floor: THREE.Mesh; backWall: THREE.Mesh; sideWall: THREE.Mesh; trim: THREE.Mesh; accent: THREE.Mesh } | null>(null);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#b8a99a");
+    const camera3d = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
+    camera3d.position.set(7.6, 5.8, 8.4);
+    camera3d.lookAt(0, 1.5, 0);
+    scene.add(new THREE.HemisphereLight("#fff7e7", "#64584e", 2.1));
+    const key = new THREE.DirectionalLight("#fff5df", 3.4); key.position.set(-4, 9, 5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); scene.add(key);
+    const fill = new THREE.PointLight("#bcd8ff", 1.1, 16); fill.position.set(3, 4, 3); scene.add(fill);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), new THREE.MeshStandardMaterial({ color: visualizer.floor, roughness: .72 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(10, 5.4), new THREE.MeshStandardMaterial({ color: visualizer.wall, roughness: .86 })); backWall.position.set(0, 2.7, -4); backWall.receiveShadow = true; scene.add(backWall);
+    const sideWall = new THREE.Mesh(new THREE.PlaneGeometry(8, 5.4), new THREE.MeshStandardMaterial({ color: visualizer.accent, roughness: .86 })); sideWall.rotation.y = Math.PI / 2; sideWall.position.set(-5, 2.7, 0); sideWall.receiveShadow = true; scene.add(sideWall);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(10, .12, .12), new THREE.MeshStandardMaterial({ color: visualizer.trim, roughness: .5 })); trim.position.set(0, .16, -3.92); scene.add(trim);
+    const accent = new THREE.Mesh(new THREE.BoxGeometry(2.6, .08, 1.4), new THREE.MeshStandardMaterial({ color: visualizer.accent, roughness: .7 })); accent.position.set(0, .06, -.1); accent.receiveShadow = true; scene.add(accent);
+    const box = (size: [number, number, number], color: string, position: [number, number, number], radius = 0) => { const geometry = new THREE.BoxGeometry(...size); const material = new THREE.MeshStandardMaterial({ color, roughness: .68 }); const mesh = new THREE.Mesh(geometry, material); mesh.position.set(...position); mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh); return mesh; };
+    const sofa = box([2.8, .75, 1.05], "#f1eadb", [-1.8, .75, 1.35]); box([2.8, 1.05, .18], "#f1eadb", [-1.8, 1.25, 1.82]); box([.18, 1.05, 1.05], "#f1eadb", [-3.1, 1.05, 1.35]);
+    box([1.8, .28, .95], "#4c342a", [.65, .65, .7]); box([.08, .58, .08], "#302722", [.1, .28, .35]); box([.08, .58, .08], "#302722", [1.2, .28, .35]);
+    box([1.7, 1.8, .8], "#4d5b5f", [2.5, .9, -2.3]); box([2.1, .08, .75], "#ece9de", [2.5, 1.85, -2.3]);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), new THREE.MeshStandardMaterial({ color: "#c6c0b5", roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(-.4, .03, .9); rug.receiveShadow = true; scene.add(rug);
+    const plant = new THREE.Mesh(new THREE.SphereGeometry(.34, 20, 12), new THREE.MeshStandardMaterial({ color: "#5f825d", roughness: .9 })); plant.position.set(3.4, .7, .6); plant.castShadow = true; scene.add(plant); box([.45, .65, .45], "#d0b092", [3.4, .32, .6]);
+    sceneRef.current = { renderer, scene, camera: camera3d, floor, backWall, sideWall, trim, accent };
+    const resize = () => { const rect = canvas.getBoundingClientRect(); renderer.setSize(rect.width, rect.height, false); camera3d.aspect = rect.width / Math.max(rect.height, 1); camera3d.updateProjectionMatrix(); };
+    resize(); window.addEventListener("resize", resize);
+    let frame = 0; const render = () => { frame = requestAnimationFrame(render); renderer.render(scene, camera3d); }; render();
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", resize); renderer.dispose(); scene.traverse(object => { const mesh = object as THREE.Mesh; mesh.geometry?.dispose?.(); if (Array.isArray(mesh.material)) mesh.material.forEach(material => material.dispose()); else mesh.material?.dispose?.(); }); sceneRef.current = null; };
+  }, []);
+  useEffect(() => {
+    const state = sceneRef.current; if (!state) return;
+    const setColor = (mesh: THREE.Mesh, color: string) => { const material = mesh.material as THREE.MeshStandardMaterial; material.color.set(color); };
+    setColor(state.floor, visualizer.floor); setColor(state.backWall, visualizer.wall); setColor(state.sideWall, visualizer.accent); setColor(state.trim, visualizer.trim); setColor(state.accent, visualizer.accent);
+    state.camera.position.set(7.6 * camera.zoom, 5.8 * camera.zoom, 8.4 * camera.zoom); state.camera.rotation.set(THREE.MathUtils.degToRad(camera.pitch), THREE.MathUtils.degToRad(camera.yaw), 0); state.camera.lookAt(0, 1.5, 0);
+    state.scene.background = new THREE.Color(visualizer.light === "night" ? "#202a35" : visualizer.light === "sunset" ? "#c28f72" : "#b8a99a");
+  }, [visualizer, camera]);
+  return <div onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onWheel={onWheel} className={`relative h-[380px] overflow-hidden rounded-xl border border-[#66796e] bg-[#b8a99a] ${dragging ? "cursor-grabbing" : "cursor-grab"}`}><canvas ref={canvasRef} className="absolute inset-0 h-full w-full" /><span className="absolute left-3 top-3 rounded-md bg-[#173d48]/85 px-2 py-1 text-[10px] font-bold tracking-[.12em] text-white">{roomLabel}</span><span className="absolute right-3 top-3 rounded-md bg-white/85 px-2 py-1 text-[10px] font-bold text-[#173d48]">WebGL 3D · Seret orbit · Scroll zoom</span><span className="absolute bottom-3 left-3 rounded-md bg-white/85 px-2 py-1 text-[10px] font-bold text-[#173d48]">Dinding aktif · {visualizer.wall.toUpperCase()}</span></div>;
 }
 
 export default function VisualizerScene({ visualizer, projectType, cameraState, furnitureState, onCameraChange, onFurnitureChange, onMaterialChange, onRoomTemplateChange, onLightChange, onSave }: VisualizerSceneProps) {
