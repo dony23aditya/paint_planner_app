@@ -17,6 +17,10 @@ export function clampVisualizerZoom(value: number) {
   return Math.min(1.35, Math.max(0.78, value));
 }
 
+export function applyVisualizerWallColor<T extends { wall: string }>(visualizer: T, color: string) {
+  return { ...visualizer, wall: color };
+}
+
 export function clampFurniturePosition(value: number, min = 4, max = 96) {
   return Math.min(max, Math.max(min, value));
 }

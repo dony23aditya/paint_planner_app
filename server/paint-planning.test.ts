@@ -9,7 +9,7 @@ import { canContinueImport, canSubmitImport, createImportFlow, importProgressVal
 import { buildPaintProjectPayload } from "../shared/projectPayload";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
-import { clampFurniturePosition, clampVisualizerZoom, getVisualizerSceneProfile } from "../shared/scene";
+import { applyVisualizerWallColor, clampFurniturePosition, clampVisualizerZoom, getVisualizerSceneProfile } from "../shared/scene";
 import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
 import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
 import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS, ROOM_PRESETS } from "../shared/calculator";
@@ -216,6 +216,11 @@ describe("workspace upgrades", () => {
     expect(clampFurniturePosition(-10)).toBe(4);
     expect(clampFurniturePosition(120)).toBe(96);
     expect(clampFurniturePosition(50)).toBe(50);
+  });
+
+  it("applies a selected studio color to the visualizer wall", () => {
+    const current = { wall: "#e8ddce", accent: "#8b9a82", floor: "#b78e66", trim: "#f6f1e8" };
+    expect(applyVisualizerWallColor(current, "#26343a")).toEqual({ ...current, wall: "#26343a" });
   });
 
   it("serves and updates tax configuration per region", async () => {
