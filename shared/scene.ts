@@ -13,6 +13,16 @@ export function getVisualizerSceneProfile(projectType: "indoor" | "outdoor", roo
   } as const;
 }
 
+export function getVisualizerRoomGeometry(roomTemplate: string) {
+  const geometries = {
+    bathroom: { id: "bathroom", label: "Kamar mandi", signature: ["bathtub", "sink", "tile-panel"] },
+    kitchen: { id: "kitchen", label: "Dapur", signature: ["cabinet-run", "island", "cooktop"] },
+    "living-room": { id: "living-room", label: "Ruang keluarga", signature: ["sofa", "coffee-table", "rug"] },
+    terrace: { id: "terrace", label: "Teras", signature: ["pergola", "bench", "planter"] },
+  } as const;
+  return geometries[roomTemplate as keyof typeof geometries] ?? geometries["living-room"];
+}
+
 export function clampVisualizerZoom(value: number) {
   return Math.min(1.35, Math.max(0.78, value));
 }

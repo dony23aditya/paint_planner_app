@@ -9,7 +9,7 @@ import { canContinueImport, canSubmitImport, createImportFlow, importProgressVal
 import { buildPaintProjectPayload } from "../shared/projectPayload";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
-import { applyVisualizerWallColor, clampFurniturePosition, clampVisualizerZoom, getVisualizerOrbitPosition, getVisualizerSceneProfile } from "../shared/scene";
+import { applyVisualizerWallColor, clampFurniturePosition, clampVisualizerZoom, getVisualizerOrbitPosition, getVisualizerRoomGeometry, getVisualizerSceneProfile } from "../shared/scene";
 import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
 import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
 import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS, ROOM_PRESETS } from "../shared/calculator";
@@ -208,6 +208,15 @@ describe("workspace upgrades", () => {
     expect(profile.surfaces).toEqual(["back-wall", "left-wall", "right-wall", "ceiling", "floor"]);
     expect(profile.depthLayers.floor).toBeGreaterThan(0);
     expect(profile.openings).toEqual(["window", "door"]);
+  });
+
+  it("defines a distinct 3D geometry signature for every room preset", () => {
+    const signatures = ["bathroom", "kitchen", "living-room", "terrace"].map(id => getVisualizerRoomGeometry(id).signature.join("/"));
+    expect(new Set(signatures).size).toBe(4);
+    expect(getVisualizerRoomGeometry("bathroom").signature).toContain("bathtub");
+    expect(getVisualizerRoomGeometry("kitchen").signature).toContain("island");
+    expect(getVisualizerRoomGeometry("living-room").signature).toContain("sofa");
+    expect(getVisualizerRoomGeometry("terrace").signature).toContain("pergola");
   });
 
   it("clamps interactive camera zoom and draggable furniture positions", () => {
