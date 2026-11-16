@@ -9,7 +9,7 @@ import { canContinueImport, canSubmitImport, createImportFlow, importProgressVal
 import { buildPaintProjectPayload } from "../shared/projectPayload";
 import { isValidWhatsAppNumber, normalizeWhatsAppNumber } from "../shared/contact";
 import { addPolygonPoint, movePolygonPoint, removePolygonPoint, resetPolygonToAi } from "../shared/polygon";
-import { applyVisualizerWallColor, clampFurniturePosition, clampVisualizerZoom, getVisualizerSceneProfile } from "../shared/scene";
+import { applyVisualizerWallColor, clampFurniturePosition, clampVisualizerZoom, getVisualizerOrbitPosition, getVisualizerSceneProfile } from "../shared/scene";
 import { PHOTO_MAX_BYTES, validateProjectPhoto } from "../shared/photo";
 import { parseQuotationRevisionSnapshot, restoreQuotationRevision } from "../shared/revision";
 import { CALCULATOR_FORM_LABEL, CALCULATOR_FORM_OPTIONS, ROOM_PRESETS } from "../shared/calculator";
@@ -216,6 +216,18 @@ describe("workspace upgrades", () => {
     expect(clampFurniturePosition(-10)).toBe(4);
     expect(clampFurniturePosition(120)).toBe(96);
     expect(clampFurniturePosition(50)).toBe(50);
+  });
+
+  it("calculates a real spherical orbit position for the 3D camera", () => {
+    const front = getVisualizerOrbitPosition({ yaw: 0, pitch: 0, zoom: 1 });
+    const side = getVisualizerOrbitPosition({ yaw: 90, pitch: 0, zoom: 1 });
+    const elevated = getVisualizerOrbitPosition({ yaw: 0, pitch: 30, zoom: 1.35 });
+    expect(front.x).toBeCloseTo(0, 5);
+    expect(front.z).toBeCloseTo(11, 5);
+    expect(side.x).toBeCloseTo(11, 5);
+    expect(side.z).toBeCloseTo(0, 5);
+    expect(elevated.y).toBeGreaterThan(front.y);
+    expect(Math.hypot(elevated.x, elevated.y - 1.5, elevated.z)).toBeLessThan(11);
   });
 
   it("applies a selected studio color to the visualizer wall", () => {

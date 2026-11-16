@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { PointerEvent as ReactPointerEvent, WheelEvent } from "react";
-import { clampVisualizerZoom } from "@shared/scene";
+import { clampVisualizerZoom, getVisualizerOrbitPosition } from "@shared/scene";
 
 type VisualizerState = { wall: string; accent: string; floor: string; trim: string; light: string; roomTemplate: string };
 type MaterialSurface = "wall" | "floor";
@@ -74,7 +74,10 @@ function RoomScene({ visualizer, camera, roomLabel, dragging, onPointerDown, onP
     const state = sceneRef.current; if (!state) return;
     const setColor = (mesh: THREE.Mesh, color: string) => { const material = mesh.material as THREE.MeshStandardMaterial; material.color.set(color); };
     setColor(state.floor, visualizer.floor); setColor(state.backWall, visualizer.wall); setColor(state.sideWall, visualizer.accent); setColor(state.trim, visualizer.trim); setColor(state.accent, visualizer.accent);
-    state.camera.position.set(7.6 * camera.zoom, 5.8 * camera.zoom, 8.4 * camera.zoom); state.camera.rotation.set(THREE.MathUtils.degToRad(camera.pitch), THREE.MathUtils.degToRad(camera.yaw), 0); state.camera.lookAt(0, 1.5, 0);
+    const target = new THREE.Vector3(0, 1.5, 0);
+    const orbit = getVisualizerOrbitPosition(camera);
+    state.camera.position.set(orbit.x, orbit.y, orbit.z);
+    state.camera.lookAt(target);
     state.scene.background = new THREE.Color(visualizer.light === "night" ? "#202a35" : visualizer.light === "sunset" ? "#c28f72" : "#b8a99a");
   }, [visualizer, camera]);
   return <div onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerLeave={onPointerUp} onWheel={onWheel} className={`relative h-[380px] overflow-hidden rounded-xl border border-[#66796e] bg-[#b8a99a] ${dragging ? "cursor-grabbing" : "cursor-grab"}`}><canvas ref={canvasRef} className="absolute inset-0 h-full w-full" /><span className="absolute left-3 top-3 rounded-md bg-[#173d48]/85 px-2 py-1 text-[10px] font-bold tracking-[.12em] text-white">{roomLabel}</span><span className="absolute right-3 top-3 rounded-md bg-white/85 px-2 py-1 text-[10px] font-bold text-[#173d48]">WebGL 3D · Seret orbit · Scroll zoom</span><span className="absolute bottom-3 left-3 rounded-md bg-white/85 px-2 py-1 text-[10px] font-bold text-[#173d48]">Dinding aktif · {visualizer.wall.toUpperCase()}</span></div>;
@@ -91,9 +94,9 @@ export default function VisualizerScene({ visualizer, projectType, cameraState, 
   const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
   const room = rooms.find(item => item.id === visualizer.roomTemplate) || rooms[2];
   const filteredMaterials = useMemo(() => materials.filter(item => `${item.name} ${item.type}`.toLowerCase().includes(materialSearch.toLowerCase())), [materialSearch]);
-  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => { setDragging(true); dragRef.current = { x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch }; };
+  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => { event.currentTarget.setPointerCapture?.(event.pointerId); setDragging(true); dragRef.current = { x: event.clientX, y: event.clientY, yaw: camera.yaw, pitch: camera.pitch }; };
   const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => { if (!dragRef.current) return; const drag = dragRef.current; onCameraChange?.({ ...camera, yaw: drag.yaw + (event.clientX - drag.x) * .22, pitch: Math.max(-2, Math.min(28, drag.pitch - (event.clientY - drag.y) * .12)) }); };
-  const endDrag = () => { dragRef.current = null; setDragging(false); };
+  const endDrag = (event?: ReactPointerEvent<HTMLDivElement>) => { if (event?.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture?.(event.pointerId); dragRef.current = null; setDragging(false); };
   const zoom = (event: WheelEvent<HTMLDivElement>) => { event.preventDefault(); onCameraChange?.({ ...camera, zoom: clampVisualizerZoom(camera.zoom + (event.deltaY > 0 ? -.05 : .05)) }); };
   const setView = (view: "perspective" | "front" | "top") => { setActiveTab(view); onCameraChange?.(view === "front" ? { ...camera, yaw: 0, pitch: 2 } : view === "top" ? { ...camera, yaw: 0, pitch: 52 } : { ...camera, yaw: -10, pitch: 12 }); };
   const chooseRoom = (id: string) => { onRoomTemplateChange?.(id); };
