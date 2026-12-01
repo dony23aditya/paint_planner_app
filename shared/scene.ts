@@ -15,10 +15,10 @@ export function getVisualizerSceneProfile(projectType: "indoor" | "outdoor", roo
 
 export function getVisualizerRoomGeometry(roomTemplate: string) {
   const geometries = {
-    bathroom: { id: "bathroom", label: "Kamar mandi", signature: ["bathtub", "sink", "tile-panel"] },
-    kitchen: { id: "kitchen", label: "Dapur", signature: ["cabinet-run", "island", "cooktop"] },
-    "living-room": { id: "living-room", label: "Ruang keluarga", signature: ["sofa", "coffee-table", "rug"] },
-    terrace: { id: "terrace", label: "Teras", signature: ["pergola", "bench", "planter"] },
+    bathroom: { id: "bathroom", label: "Kamar mandi", signature: ["bathtub", "shower-glass", "vanity", "toilet", "mirror"] },
+    kitchen: { id: "kitchen", label: "Dapur", signature: ["cabinet-run", "wall-cabinets", "sink", "island", "cooktop"] },
+    "living-room": { id: "living-room", label: "Ruang keluarga", signature: ["sofa", "coffee-table", "tv-buffet", "bookshelf", "rug"] },
+    terrace: { id: "terrace", label: "Teras", signature: ["chair-left", "chair-right", "center-table", "planter"] },
   } as const;
   return geometries[roomTemplate as keyof typeof geometries] ?? geometries["living-room"];
 }

@@ -213,10 +213,10 @@ describe("workspace upgrades", () => {
   it("defines a distinct 3D geometry signature for every room preset", () => {
     const signatures = ["bathroom", "kitchen", "living-room", "terrace"].map(id => getVisualizerRoomGeometry(id).signature.join("/"));
     expect(new Set(signatures).size).toBe(4);
-    expect(getVisualizerRoomGeometry("bathroom").signature).toContain("bathtub");
-    expect(getVisualizerRoomGeometry("kitchen").signature).toContain("island");
-    expect(getVisualizerRoomGeometry("living-room").signature).toContain("sofa");
-    expect(getVisualizerRoomGeometry("terrace").signature).toContain("pergola");
+    expect(getVisualizerRoomGeometry("bathroom").signature).toEqual(expect.arrayContaining(["bathtub", "shower-glass", "vanity", "toilet", "mirror"]));
+    expect(getVisualizerRoomGeometry("kitchen").signature).toEqual(expect.arrayContaining(["cabinet-run", "wall-cabinets", "sink", "island", "cooktop"]));
+    expect(getVisualizerRoomGeometry("living-room").signature).toEqual(expect.arrayContaining(["sofa", "tv-buffet", "bookshelf", "coffee-table"]));
+    expect(getVisualizerRoomGeometry("terrace").signature).toEqual(expect.arrayContaining(["chair-left", "chair-right", "center-table", "planter"]));
   });
 
   it("clamps interactive camera zoom and draggable furniture positions", () => {
